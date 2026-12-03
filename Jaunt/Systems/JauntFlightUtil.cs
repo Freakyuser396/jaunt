@@ -1,6 +1,10 @@
+using System.Collections.Generic;
+using Jaunt.Behaviors;
+using Jaunt.Entities;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.GameContent;
+using System.Linq;
 
 namespace Jaunt
 {
@@ -30,13 +34,48 @@ namespace Jaunt
 				{
 					terrainYPos++;
 				}
-				else
+				else break;
+			}
+			return terrainYPos + heightAboveGround;
+		}
+		
+		public static bool GetObstacle(EntityAgent entity, string direction = "Ahead")
+			{
+				var rayCasting = entity.GetBehavior<EntityBehaviorRayCasting>();
+				switch (direction)
 				{
-					break;
+					case "Ahead": return rayCasting.ObstacleAhead;
+					case "Above": return rayCasting.ObstacleAbove;
+					case "Below": return rayCasting.ObstacleBelow;
+					case "Left": return rayCasting.ObstacleLeft;
+					case "Right": return rayCasting.ObstacleRight;
 				}
+				return false;
 			}
 
-			return terrainYPos + heightAboveGround;
+		public static (bool Ahead, bool Above, bool Below, bool Left, bool Right) GetObstacles(EntityAgent entity)
+		{
+			var rayCasting = entity.GetBehavior<EntityBehaviorRayCasting>();
+
+			if (rayCasting == null) return (false, false, false, false, false);
+
+			return (
+				rayCasting.ObstacleAhead,
+				rayCasting.ObstacleAbove,
+				rayCasting.ObstacleBelow,
+				rayCasting.ObstacleLeft,
+				rayCasting.ObstacleRight
+			);
+		}
+		public static void EnableRayCasting(EntityAgent entity)
+		{
+			var rayCasting = entity.GetBehavior<EntityBehaviorRayCasting>();
+			if (rayCasting != null) rayCasting.SyncedRayCastToggle = true;
+		}		
+		public static void DisableRayCasting(EntityAgent entity)
+		{
+			var rayCasting = entity.GetBehavior<EntityBehaviorRayCasting>();
+			if (rayCasting != null) rayCasting.SyncedRayCastToggle = false;
 		}
 	}
 }

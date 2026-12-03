@@ -120,6 +120,9 @@ namespace Jaunt.Behaviors
             eagent.Controls.IsFlying = false;
             eagent.Controls.Down = eagent.Controls.Up = false;
             onGroundSinceMs = entity.World.ElapsedMilliseconds;
+
+
+            entity.Api.Logger.Notification($"[Jaunt] " + entity.EntityId + " Air To Ground Called");
         }
 
         public override double SeatsToMotion(float dt)
@@ -163,20 +166,20 @@ namespace Jaunt.Behaviors
                     if ((entity.OnGround || coyoteTimer > 0) 
                     && ((entity.World.ElapsedMilliseconds - JauntlastJumpMs > baseJumpCooldown + (lastJumpCharge * JumpCooldownModifier)) 
                     || smoothTurningOnGround))
-                    {    // entity.Api.Logger.Debug("JAUNT JUMP ACCEPTED");
+                    {   
+                        if (entity.AnimManager.GetAnimationState("jump").CurrentFrame > 10 && entity.OnGround && entity.World.Side == EnumAppSide.Client)
+                        {
+                            entity.AnimManager.ResetAnimation("jump"); 
+                            entity.AnimManager.AnimationsDirty = true;
+                            entity.Api.Logger.Debug("Jump Anim Reset");
+                        }           
 
-                        if (entity.AnimManager.ActiveAnimationsByAnimCode.TryGetValue("jump", out AnimationMetaData animMeta))
-                            {
-                                entity.AnimManager.ResetAnimation("jump"); 
-                                entity.AnimManager.AnimationsDirty = true;
-                            }              
-
-                            jumpCharge = 0;
-                            long now = entity.World.ElapsedMilliseconds;
-                            JauntlastJumpMs = now;
-                            lastJumpMs = now;
-                            currentJumpSpeed = baseJumpAnimSpeed;
-                            jumpNow = true; 
+                        jumpCharge = 0;
+                        long now = entity.World.ElapsedMilliseconds;
+                        JauntlastJumpMs = now;
+                        lastJumpMs = now;
+                        currentJumpSpeed = baseJumpAnimSpeed;
+                        jumpNow = true; 
                         
                     }
                     else if (CanFlyRidden && coyoteTimer < -0.15) // Re-use coyoteTimer as a free jump timer
@@ -313,15 +316,17 @@ namespace Jaunt.Behaviors
             {
            // entity.Api.Logger.Debug("PosMotionY: " + entity.Pos.Motion.Y.ToString("0.000") + " | jumpCharge: " + jumpCharge.ToString("0.000"));
 
-            if (jumpCharge < maxCharge)
+                if (jumpCharge < maxCharge && entity.World.Side == EnumAppSide.Client)
                 {
                     lastJumpCharge = jumpCharge;
-                    entity.Pos.Motion.Y = (1 - jumpCharge / (maxCharge * 4)) * jumpStrength;       
+                    entity.Pos.Motion.Y = (1 - jumpCharge / (maxCharge * 4)) * jumpStrength;      
+
                     if (entity.AnimManager.ActiveAnimationsByAnimCode.TryGetValue("jump", out AnimationMetaData animMeta))
                     {
                         float progress = (float)jumpCharge / (float)maxCharge;
                         currentJumpSpeed = baseJumpAnimSpeed * (1f - (progress * maxJumpAnimSlowdown));
                         animMeta.AnimationSpeed = currentJumpSpeed;
+                        entity.Api.Logger.Debug("current Jump Anim Speed: " + currentJumpSpeed);
                     }
                 }
             }

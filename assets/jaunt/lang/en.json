@@ -15,6 +15,8 @@
   "jaunt:infotext-saddlebreak-cooldown-days": "Next saddle break: {0} days",
   "jaunt:infotext-saddlebreak-cooldown-hours": "Next saddle break: {0} hours",
   "jaunt:infotext-saddlebreak-ready": "Ready for saddle break",
+  "jaunt:infotext-wandertimer": "Can wander in {0} hours",
+  "jaunt:infotext-foodseektimer": "Can seek food in {0} hours",
 
   "instrument-skill-bind": "Bind Instrument",
   "instrument-skill-play": "Play Instrument",

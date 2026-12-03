@@ -86,6 +86,7 @@ namespace Jaunt.AiTasks
 		{
 			base.StartExecute();
 
+			JauntFlightUtil.EnableRayCasting(entity);
 			entity.Pos.Pitch = 0;
 			entity.Pos.Roll = 0;
 
@@ -185,7 +186,21 @@ namespace Jaunt.AiTasks
 			float targetYaw = (float)Math.Atan2(-walkZ, walkX) + GameMath.PIHALF + 0.1f * direction;
 			entity.Pos.Yaw += GameMath.AngleRadDistance(entity.Pos.Yaw, targetYaw) * dt;
 
-			double dy = GameMath.Clamp(desiredYPos - entity.Pos.Y, -1, 1);
+			var obstacles = JauntFlightUtil.GetObstacles(entity);
+
+			bool obstacleAhead = obstacles.Ahead;
+			bool obstacleBelow = obstacles.Below;
+
+
+			double targetY = desiredYPos;
+
+			if (obstacleAhead || obstacleBelow)
+			{
+				targetY += 4;
+			}
+
+			double dy = GameMath.Clamp(targetY - entity.Pos.Y, -1, 1);
+
 			entity.Controls.WalkVector.Set(walkX, dy, walkZ);
 			entity.Controls.WalkVector.Mul(moveSpeed);
 
@@ -225,6 +240,7 @@ namespace Jaunt.AiTasks
 
 		public override void FinishExecute(bool cancelled)
 		{
+			// JauntFlightUtil.DisableRayCasting(entity);
 			//Cancelled circles should not leave animation or movement running
 			if (cancelled)
 			{

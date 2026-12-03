@@ -132,6 +132,7 @@ namespace Jaunt.AiTasks
 
 			PlaySound(swoopSound);
 			DebugLog($"[FlightDebug] Swoop: Targeting {targetEntity.Code} (id {targetEntity.EntityId}) with {swoopPath.Count} path points.");
+		
 		}
 
 		public override bool ContinueExecute(float dt)

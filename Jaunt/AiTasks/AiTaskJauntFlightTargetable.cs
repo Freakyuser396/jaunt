@@ -9,12 +9,14 @@ using Vintagestory.GameContent;
 namespace Jaunt.AiTasks
 {
 	//Shared base for flight tasks that pick a target using vanilla base targetable
-	public abstract class AiTaskJauntFlightTargetable : AiTaskBaseTargetable, IJauntFlightTask
+	public abstract class AiTaskJauntFlightTargetable : AiTaskBaseTargetable, IJauntFlightTask, IJauntTargetSource
 	{
 		protected AiTaskJauntFlightTargetable(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig) : base(entity, taskConfig, aiConfig)
 		{
 		}
 
+
+    	public Entity CurrentTarget => targetEntity;
 		//Nearest valid target from the vanilla target filters. Line of sight is optional
 		protected Entity FindNearestTarget(float horRange, float verRange, bool requireLineOfSight)
 		{
@@ -39,5 +41,17 @@ namespace Jaunt.AiTasks
 
 			return nearest;
 		}
+
+		public override void StartExecute()
+        {
+            base.StartExecute();
+            entity.WatchedAttributes.SetLong("TaskTargetEntity",targetEntity?.EntityId ?? 0);
+        }
+
+        public override void FinishExecute(bool cancelled)
+        {
+            base.FinishExecute(cancelled);
+            entity.WatchedAttributes.SetLong("TaskTargetEntity", 0);
+        }
 	}
 }

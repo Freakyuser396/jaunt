@@ -18,7 +18,9 @@ namespace Jaunt.Hud
         public static JauntModSystem ModSystem => JauntModSystem.Instance;
         private ICoreClientAPI capi;
         private FastSmallDictionary<string, LoadedTexture> texturesDict = new FastSmallDictionary<string, LoadedTexture>(6);
-        private LoadedTexture activeTexture;
+        private LoadedTexture activeGaitTexture;
+        private LoadedTexture activeRayCastTexture;
+        private LoadedTexture activePathFollowTexture;
         private long listenerId;
         public double RenderOrder => 1;
         public int RenderRange => 0;
@@ -43,6 +45,9 @@ namespace Jaunt.Hud
             }
 
             listenerId = capi.Event.RegisterGameTickListener(OnGameTick, 100);
+
+            RegisterTexture(new AssetLocation("jaunt", "hud/raycast.svg"));
+            RegisterTexture(new AssetLocation("jaunt", "hud/pathfollow.svg"));
         }
 
         public void RegisterTexture(AssetLocation assetLocation)
@@ -61,7 +66,7 @@ namespace Jaunt.Hud
 
         private bool CanRender()
         {
-            return ModSystem.Config.ShowGaitIcon == true && activeTexture != null;
+            return ModSystem.Config.ShowGaitIcon == true && activeGaitTexture != null;
         }
 
         public void OnRenderFrame(float dt, EnumRenderStage stage)
@@ -74,7 +79,11 @@ namespace Jaunt.Hud
             float x = (capi.Render.FrameWidth / 2) - (width / 2) + (float)GuiElement.scaled(ModSystem.Config.IconOffsetX);
             float y = (capi.Render.FrameHeight - height) + (float)GuiElement.scaled(ModSystem.Config.IconOffsetY);
 
-            capi.Render.RenderTexture(activeTexture.TextureId, x, y, width, height);
+            float spacing = width + (float)GuiElement.scaled(5);
+
+            capi.Render.RenderTexture(activeGaitTexture.TextureId, x, y, width, height);
+            capi.Render.RenderTexture(activeRayCastTexture.TextureId, x + spacing, y, width, height);
+            capi.Render.RenderTexture(activePathFollowTexture.TextureId, x + (spacing * 2), y, width, height);
         }
 
         protected void OnGameTick(float dt)
@@ -83,12 +92,28 @@ namespace Jaunt.Hud
 
             if (player.MountedOn?.MountSupplier?.OnEntity?.GetBehavior<EntityBehaviorGait>()?.CurrentGait is JauntGaitMeta jauntGait && jauntGait.IconTexture is not null)
             {
-                activeTexture = texturesDict.TryGetValue(jauntGait.IconTexture, out LoadedTexture value) ? value : texturesDict["empty"];
+                activeGaitTexture = texturesDict.TryGetValue(jauntGait.IconTexture, out LoadedTexture value) ? value : texturesDict["empty"];
             }
             else
             {
-                activeTexture = texturesDict["empty"];
+                activeGaitTexture = texturesDict["empty"];
             }
+
+
+            var rayCasting = player.MountedOn?.MountSupplier?.OnEntity?.GetBehavior<EntityBehaviorRayCasting>();
+            if (rayCasting?.RayCastPlayerToggle == true)
+            {
+            activeRayCastTexture = texturesDict[rayCasting.RayCastIconTexture];
+            activePathFollowTexture = rayCasting?.PathFollowPlayerToggle == true? texturesDict[rayCasting.PathFollowIconTexture]: texturesDict["empty"];
+            }
+            else 
+            {
+            activeRayCastTexture = texturesDict["empty"];
+            activePathFollowTexture = texturesDict["empty"];
+            }
+
+
+
         }
 
         public void Dispose()

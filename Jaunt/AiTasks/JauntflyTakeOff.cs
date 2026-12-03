@@ -155,6 +155,11 @@ namespace Jaunt.AiTasks
 				entity.Controls.WalkVector.Y = 2 * moveSpeed;
 				entity.Controls.FlyVector.Y = 2 * moveSpeed;
 			}
+			if (entity.FeetInLiquid)
+            {
+                entity.Pos.Motion.Y += 0.001f;
+                entity.Api.Logger.Notification( $"[Jaunt Water Takeoff] " +$"Y={entity.Pos.Y:0.00}, " + $"Target={desiredYPos:0.00}, ");
+            }
 
 			//Switch to the climb animation once clearly off the ground
 			if (!flyUpAnimationStarted && entity.Pos.Y - groundY >= 2)

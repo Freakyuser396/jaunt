@@ -5,6 +5,7 @@ using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Vintagestory.GameContent;
+using Jaunt.Behaviors;
 
 #nullable disable
 
@@ -60,6 +61,7 @@ namespace Jaunt.AiTasks
 
 		Vec3d targetPos;
 		Vec3d finalTargetPos = new Vec3d();
+		float obstacleHeightBoost;
 
 		private EntityFlyingAgent Flyer => entity as EntityFlyingAgent;
 
@@ -76,6 +78,7 @@ namespace Jaunt.AiTasks
 			hoverAnimation = taskConfig["hoverAnimation"].AsString("hover");
 			diveSound = taskConfig["diveSound"].AsString("game:sounds/creature/erel/dive");
 			extraHeightAboveTarget = taskConfig["extraHeightAboveTarget"].AsDouble(1);
+			obstacleHeightBoost = taskConfig["obstacleHeightBoost"].AsFloat(5f);
 		}
 
 		public override bool ShouldExecute()
@@ -113,12 +116,14 @@ namespace Jaunt.AiTasks
 
 			entity.Pos.Pitch = 0;
 			entity.Pos.Roll = 0;
+			JauntFlightUtil.EnableRayCasting(entity);
 
 			//Start with the target where it is now
 			targetPos = targetEntity != null
 				? targetEntity.Pos.XYZ.AddCopy(0, 0, 0)
 				: entity.Pos.XYZ.AddCopy(0, 0, 0);
 
+			entity.GetBehavior<EntityBehaviorRayCasting>()?.UpdateWaypointRay(targetPos);
 			//Reset the dive state
 			finalApproach = false;
 			closestApproachDistance = double.MaxValue;
@@ -143,6 +148,12 @@ namespace Jaunt.AiTasks
 			if (!entity.Alive) return false;
 
 			UpdateTargetPos();
+
+            var obstacles = JauntFlightUtil.GetObstacles(entity);
+
+			bool obstacleAhead = obstacles.Ahead;
+			bool obstacleBelow = obstacles.Below;
+			
 
 			//Lock the aim point when we get close
 			//After this the target does not drag the dive around
@@ -171,7 +182,10 @@ namespace Jaunt.AiTasks
 			double dx = aimPos.X - entity.Pos.X;
 			double dz = aimPos.Z - entity.Pos.Z;
 			double horizontalDist = Math.Sqrt(dx * dx + dz * dz);
-			double dy = impactY - entity.Pos.Y;
+
+
+			double movementTargetY = impactY + 3 + (obstacleAhead||obstacleBelow ? obstacleHeightBoost : 0);
+			double dy = movementTargetY - entity.Pos.Y;
 
 			if (finalApproach && horizontalDist < closestApproachDistance)
 			{
@@ -273,6 +287,8 @@ namespace Jaunt.AiTasks
 
 		public override void FinishExecute(bool cancelled)
 		{
+    		entity.GetBehavior<EntityBehaviorRayCasting>()?.ClearWaypointRay();
+			JauntFlightUtil.DisableRayCasting(entity);
 			//Cancelled dives clear movement so the next task starts clean
 			if (cancelled)
 			{

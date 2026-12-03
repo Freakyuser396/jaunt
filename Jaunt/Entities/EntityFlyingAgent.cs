@@ -4,6 +4,7 @@ using Vintagestory;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.MathTools;
+using Vintagestory.Client.NoObf;
 using Vintagestory.GameContent;
 
 namespace Jaunt.Entities;
@@ -53,13 +54,83 @@ public class EntityFlyingAgent : EntityJauntAgent
 	public bool AirborneActivityBudgetReached => AirborneActivitiesBeforeLanding > 0 && AirborneActivitiesCompleted >= AirborneActivitiesBeforeLanding;
 
 	// public float maxFlyingHealthInPercent;
+	public bool fallCatchSelf;
 	public override void Initialize(EntityProperties properties, ICoreAPI api, long InChunkIndex3d)
 	{
 		base.Initialize(properties, api, InChunkIndex3d);
+        fallCatchSelf = properties.Attributes["fallCatchSelf"].AsBool(false);
 
 	}
+    public override void OnGameTick(float dt)
+    {
+        base.OnGameTick(dt);
+    	if (World.Side != EnumAppSide.Server) return;
+		if (!Alive) return;
 
+		if (fallCatchSelf) CheckEmergencyFlight(dt);
 
+    }
+	private float fallTimer;
+	private void CheckEmergencyFlight(float dt)
+	{
+		if (FlightPhase != JauntFlightPhase.Grounded)
+		{
+			fallTimer = 0;
+			return;
+		}
+
+		if (!OnGround && Pos.Motion.Y < -0.08)
+		{
+			fallTimer += dt;
+        	// Api.Logger.Notification("[Jaunt] Entity falling, falltimer: " + fallTimer);
+
+			if (fallTimer >= 0.35f)
+			{
+				BeginEmergencyFlight();
+				fallTimer = 0;
+			}
+		}
+		else
+		{
+			fallTimer = 0;
+		}
+	}
+	public void BeginEmergencyFlight()
+	{
+		if (FlightPhase != JauntFlightPhase.Grounded) return;
+
+		BeginFlightPhase(JauntFlightPhase.Airborne);
+
+		TakeoffRequested = false;
+		LandingRequested = false;
+
+		Pos.Motion.Y = Math.Max(Pos.Motion.Y, 0.15);
+
+        Api.Logger.Notification("[Jaunt] Emergency flight initiated.");
+	}
+
+	public Entity CurrentTarget { get; private set; }
+
+	public void UpdateCurrentTarget()
+	{
+		var taskManager = GetBehavior<EntityBehaviorTaskAI>()?.TaskManager;
+		if (taskManager == null) return;
+
+		foreach (var task in taskManager.AllTasks)
+		{
+			if (task is IJauntTargetSource targetTask &&
+				targetTask.CurrentTarget != null)
+			{
+				CurrentTarget = targetTask.CurrentTarget;
+				return;
+			}
+		}
+	}
+
+	public void ClearCurrentTarget()
+	{
+		CurrentTarget = null;
+	}
 
 	public void RequestTakeoff()
 	{
@@ -68,7 +139,6 @@ public class EntityFlyingAgent : EntityJauntAgent
 			TakeoffRequested = true;
 		}
 	}
-
 	public void RequestLanding()
 	{
 		if (FlightPhase == JauntFlightPhase.Airborne)

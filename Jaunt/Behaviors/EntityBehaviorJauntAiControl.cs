@@ -187,14 +187,14 @@ namespace Jaunt.Behaviors
 
             if (timeSinceDismount < eatDelayAfterDismount)
                 {
-                double remaining = eatDelayAfterDismount - timeSinceDismount;
-                infotext.AppendLine("jaunt:infotext-foodseektimer:" + " " + remaining.ToString("0.0") + " hours");   
+                double remaining = eatDelayAfterDismount - timeSinceDismount; 
+                infotext.AppendLine(Lang.Get("jaunt:infotext-foodseektimer", remaining.ToString("0")));
                 }
                 
             if (timeSinceDismount < wanderDelayAfterDismount)
                 {
-                double remaining = wanderDelayAfterDismount - timeSinceDismount;
-                infotext.AppendLine("jaunt:infotext-wandertimer:" + " " + remaining.ToString("0.0") + " hours");   
+                double remaining = wanderDelayAfterDismount - timeSinceDismount; 
+                infotext.AppendLine(Lang.Get("jaunt:infotext-wandertimer", remaining.ToString("0")));
                 }
         }
     }
