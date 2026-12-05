@@ -142,6 +142,12 @@ namespace Jaunt
 
         api.Input.RegisterHotKey("jauntMountedRoar","Mounted Roar", GlKeys.R, HotkeyType.CharacterControls);
         api.Input.SetHotKeyHandler("jauntMountedRoar",key => OnHotKeyMountAction(MountAction.Roar));
+
+        api.Input.RegisterHotKey("jauntMountedSkill1","Mounted Skill 1", GlKeys.Z, HotkeyType.CharacterControls);
+        api.Input.SetHotKeyHandler("jauntMountedSkill1",key => OnHotKeyMountAction(MountAction.Special1));
+
+        api.Input.RegisterHotKey("jauntMountedSkill2","Mounted Skill 2", GlKeys.V, HotkeyType.CharacterControls);
+        api.Input.SetHotKeyHandler("jauntMountedSkill2",key => OnHotKeyMountAction(MountAction.Special2));
         }
 
 

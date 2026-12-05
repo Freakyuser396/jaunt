@@ -822,7 +822,7 @@ namespace Jaunt.Behaviors
             turnDueToGround = false;
         }
 
-    private EnumBlockMaterial NormalizeMaterial(EnumBlockMaterial material)
+        private EnumBlockMaterial NormalizeMaterial(EnumBlockMaterial material)
         {
             if (material == EnumBlockMaterial.Plant || material == EnumBlockMaterial.Soil)
             return EnumBlockMaterial.Soil;
@@ -834,10 +834,6 @@ namespace Jaunt.Behaviors
             if (player == null) return false;
 
             Vec3f view = player.Pos.GetViewVector();
-
-            IClientPlayer ICplayer = rideable?.Controller as IClientPlayer;
-
-            float yaw = ICplayer.CameraYaw;
 
             float playerYaw = (float)Math.Atan2(view.X, view.Z);
             float diff = GameMath.Mod(playerYaw - entity.Pos.Yaw + GameMath.PI, GameMath.TWOPI) - GameMath.PI;
