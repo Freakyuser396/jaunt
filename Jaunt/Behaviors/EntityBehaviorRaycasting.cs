@@ -34,13 +34,13 @@ namespace Jaunt.Behaviors
     #region MountRayRenderer
     public class MountRayRenderer : IRenderer
     {
-        private readonly EntityBehaviorRayCasting behavior;
+        private readonly EntityBehaviorJauntRayCasting behavior;
         private readonly ICoreClientAPI capi;
 
         public double RenderOrder => 0.55;
         public int RenderRange => 100;
 
-        public MountRayRenderer(ICoreClientAPI capi, EntityBehaviorRayCasting behavior)
+        public MountRayRenderer(ICoreClientAPI capi, EntityBehaviorJauntRayCasting behavior)
         {
             this.capi = capi;
             this.behavior = behavior;
@@ -138,7 +138,7 @@ namespace Jaunt.Behaviors
         public static bool RayRendering { get; set; } = false;
         public static bool SteeringAssist { get; set; } = true;
     }
-    public class EntityBehaviorRayCasting : EntityBehavior
+    public class EntityBehaviorJauntRayCasting : EntityBehavior
     {
 
         private EntityBehaviorRideable rideable;
@@ -196,7 +196,7 @@ namespace Jaunt.Behaviors
         public string RayCastIconTexture { get; } = "jaunt:textures/hud/raycast.svg";
         public string PathFollowIconTexture { get; } = "jaunt:textures/hud/pathfollow.svg";
 
-        public EntityBehaviorRayCasting(Entity entity) : base(entity)
+        public EntityBehaviorJauntRayCasting(Entity entity) : base(entity)
         {
             MainRay = new RaycastResult();
             LeftRays = new List<RaycastResult>();
@@ -889,5 +889,5 @@ namespace Jaunt.Behaviors
         public override string PropertyName() => "jaunt:raycasting";
     }
 
-    #endregion EntityBehaviorRayCasting
+    #endregion EntityBehaviorJauntRayCasting
 }

@@ -42,6 +42,9 @@ namespace Jaunt.Behaviors
             canWanderIndoors = attributes["wanderIndoors"].AsBool();
             eatDelayAfterDismount = attributes["eatDelayAfterDismount"].AsInt(4);
             wanderDelayAfterDismount = attributes["wanderDelayAfterDismount"].AsInt(24);
+            wanderDelayTaskOverwritePrio = attributes["wanderDelayTaskOverwritePrio"].AsFloat(5f);
+            eatDelayTaskOverwritePrio = attributes["eatDelayTaskOverwritePrio"].AsFloat(5f);
+            
             base.Initialize(properties, attributes);
         }
         public override void AfterInitialized(bool onFirstSpawn)
@@ -62,6 +65,9 @@ namespace Jaunt.Behaviors
         string hitchingEntityCode;
         int eatDelayAfterDismount;
         int wanderDelayAfterDismount;
+
+        float eatDelayTaskOverwritePrio;
+        float wanderDelayTaskOverwritePrio;
         public enum JauntAiState
         {
             Active = 0,
@@ -155,12 +161,14 @@ namespace Jaunt.Behaviors
 
         if (t is AiTaskWander)
             {
+                if (t.Priority > wanderDelayTaskOverwritePrio) return true;
                 if (hitchingPostNear) return false;
                 if (!canseesky && !canWanderIndoors) return false;
                 if (RecentlyDismounted(wanderDelayAfterDismount)) return false;
             }
         if (t is AiTaskSeekFoodAndEat)
-            {
+            {   
+                if (t.Priority > eatDelayTaskOverwritePrio) return true;
                 if (hitchingPostNear) return false;
                 if (RecentlyDismounted(eatDelayAfterDismount)) return false;
             }
@@ -184,18 +192,25 @@ namespace Jaunt.Behaviors
             // infotext.AppendLine("jaunt:infotext-ai-state: " + CurrentState);
 
             double timeSinceDismount = entity.World.Calendar.TotalHours - entity.WatchedAttributes.GetDouble("lastDismountTotalHours");
-
+            string text = null;
             if (timeSinceDismount < eatDelayAfterDismount)
-                {
+            {
                 double remaining = eatDelayAfterDismount - timeSinceDismount; 
-                infotext.AppendLine(Lang.Get("jaunt:infotext-foodseektimer", remaining.ToString("0")));
-                }
+                text = Lang.Get("jaunt:infotext-foodseektimer", remaining.ToString("0"));
+            }
                 
             if (timeSinceDismount < wanderDelayAfterDismount)
-                {
+            {            
+                if (text != null) text = text + " | ";
+                
                 double remaining = wanderDelayAfterDismount - timeSinceDismount; 
-                infotext.AppendLine(Lang.Get("jaunt:infotext-wandertimer", remaining.ToString("0")));
-                }
+                text = text +  Lang.Get("jaunt:infotext-wandertimer", remaining.ToString("0"));
+            }       
+
+            if (text != null)
+            {
+                infotext.AppendLine(text);
+            }
         }
     }
 }

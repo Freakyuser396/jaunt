@@ -1,0 +1,18 @@
+[
+    {
+    "op": "addmerge",
+    "file": "bestia:entities/griffin/griffin-tamed",
+    "path": "/server/behaviors/-",
+    "value": {
+      "code": "jaunt:ridingexp"
+    }
+  },
+  {
+    "op": "addmerge",
+    "file": "bestia:entities/griffin/griffin-tamed",
+    "path": "/client/behaviors/-",
+    "value": {
+      "code": "jaunt:ridingexp"
+    }
+  }
+]

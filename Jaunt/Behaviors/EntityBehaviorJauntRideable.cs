@@ -167,13 +167,14 @@ namespace Jaunt.Behaviors
                     && ((entity.World.ElapsedMilliseconds - JauntlastJumpMs > baseJumpCooldown + (lastJumpCharge * JumpCooldownModifier)) 
                     || smoothTurningOnGround))
                     {   
+                        /*
                         if (entity.AnimManager.GetAnimationState("jump").CurrentFrame > 10 && entity.OnGround && entity.World.Side == EnumAppSide.Client)
                         {
                             entity.AnimManager.ResetAnimation("jump"); 
                             entity.AnimManager.AnimationsDirty = true;
                             entity.Api.Logger.Debug("Jump Anim Reset");
                         }           
-
+*/
                         jumpCharge = 0;
                         long now = entity.World.ElapsedMilliseconds;
                         JauntlastJumpMs = now;

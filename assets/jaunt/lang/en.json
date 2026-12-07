@@ -32,4 +32,9 @@
 
   "jaunt:armorerror": "Cannot equip Armor while a Blanket is on!",
   "jaunt:blanketerror": "Cannot equip a Blanket while Armor is on!",
+
+    "jaunt:ingameerror-action-notconfigured": "is not available to this mount.",
+    "jaunt:ingameerror-action-wronggait": "cannot be used in the current gait.",
+    "jaunt:ingameerror-action-cooldown": "is still on cooldown.",
+
 }

@@ -123,7 +123,7 @@ namespace Jaunt.AiTasks
 				? targetEntity.Pos.XYZ.AddCopy(0, 0, 0)
 				: entity.Pos.XYZ.AddCopy(0, 0, 0);
 
-			entity.GetBehavior<EntityBehaviorRayCasting>()?.UpdateWaypointRay(targetPos);
+			entity.GetBehavior<EntityBehaviorJauntRayCasting>()?.UpdateWaypointRay(targetPos);
 			//Reset the dive state
 			finalApproach = false;
 			closestApproachDistance = double.MaxValue;
@@ -287,7 +287,7 @@ namespace Jaunt.AiTasks
 
 		public override void FinishExecute(bool cancelled)
 		{
-    		entity.GetBehavior<EntityBehaviorRayCasting>()?.ClearWaypointRay();
+    		entity.GetBehavior<EntityBehaviorJauntRayCasting>()?.ClearWaypointRay();
 			JauntFlightUtil.DisableRayCasting(entity);
 			//Cancelled dives clear movement so the next task starts clean
 			if (cancelled)

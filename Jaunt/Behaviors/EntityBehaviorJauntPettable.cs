@@ -13,6 +13,10 @@ namespace Jaunt.Behaviors
     {
         long lastPetTotalMs;
         float petDurationS;
+        string petAnim;
+        float petStartTime;
+        bool animstarted;
+        double petRange;
 
         public EntityBehaviorJauntPettable(Entity entity) : base(entity)
         {
@@ -21,7 +25,13 @@ namespace Jaunt.Behaviors
         public override void Initialize(EntityProperties properties, JsonObject attributes)
         {
             base.Initialize(properties, attributes);
-                
+
+            petAnim = attributes["greetAnim"].AsString();
+            if (petAnim == null) petAnim = attributes["petAnim"].AsString("Greet");
+
+            petStartTime = attributes["petStartTime"].AsFloat(0.6f);
+            petRange = attributes["petRange"].AsDouble(5f);
+
             if (entity.World.Side == EnumAppSide.Server)
             {
                 int generation = entity.WatchedAttributes.GetInt("generation", 0);
@@ -36,23 +46,16 @@ namespace Jaunt.Behaviors
 
         private bool TaskManager_OnShouldExecuteTask(IAiTask task)
         {
-            if (petDurationS >= 0.6)
-            {
-                //Console.WriteLine("getting pet");
-                return false;
-            }
-
-            return true;
+            if (petDurationS >= petStartTime) return false;
+            else return true;
         }
-
 
         public override void OnInteract(EntityAgent byEntity, ItemSlot itemslot, Vec3d hitPosition, EnumInteractMode mode, ref EnumHandling handled)
         {
             base.OnInteract(byEntity, itemslot, hitPosition, mode, ref handled);
 
-            if (byEntity is EntityPlayer && byEntity.Controls.RightMouseDown && byEntity.RightHandItemSlot.Empty && byEntity.Pos.DistanceTo(entity.Pos) < 3)
+            if (byEntity is EntityPlayer && byEntity.Controls.RightMouseDown && byEntity.RightHandItemSlot.Empty && byEntity.Pos.DistanceTo(entity.Pos) < petRange)
             {
-                //Console.WriteLine(entity.World.Side + " " + petDurationS);
                 if (entity.World.ElapsedMilliseconds - lastPetTotalMs < 500)
                 {
                     petDurationS += (entity.World.ElapsedMilliseconds - lastPetTotalMs) / 1000f;
@@ -61,31 +64,50 @@ namespace Jaunt.Behaviors
 
                 lastPetTotalMs = entity.World.ElapsedMilliseconds;
 
-                if (petDurationS >= 0.6 && entity.World.Side == EnumAppSide.Server)
+                if (petDurationS >= petStartTime && entity.World.Side == EnumAppSide.Server)
                 {
                     AiTaskManager tmgr = entity.GetBehavior<EntityBehaviorTaskAI>().TaskManager;
                     tmgr.StopTask(typeof(AiTaskWander));
                     tmgr.StopTask(typeof(AiTaskSeekEntity));
                     tmgr.StopTask(typeof(AiTaskGotoEntity));
+                }               
+                if (petDurationS >= petStartTime && !animstarted)
+                {
+                    entity.World.Logger.Notification("[Jaunt] Entity {0} started getting pet",entity.Code);
+                    if (petAnim != null)
+                    {
+                        entity.AnimManager.StartAnimation(petAnim);
+                        animstarted = true;
+                    }
                 }
-
             }
-            else
-            {
-                petDurationS = 0;
-            }
+            else petDurationS = 0;
         }
 
         public override void OnGameTick(float deltaTime)
         {
             if (entity.World.ElapsedMilliseconds - lastPetTotalMs > 400)
             {
+                LogPetDuration();
                 petDurationS = 0;
             }
 
             base.OnGameTick(deltaTime);
         }
+        private void LogPetDuration()
+        {
+            if (petDurationS > 0)
+            {
+                entity.World.Logger.Notification("[Jaunt] Entity {0} was petted for {1:F2} seconds",entity.Code,petDurationS);
+                petDurationS = 0;
 
+                if (petAnim != null)
+                {
+                    entity.AnimManager.StopAnimation(petAnim);
+                    animstarted = false;
+                }
+            }
+        }
         public override string PropertyName()
         {
             return "jaunt:pettable";

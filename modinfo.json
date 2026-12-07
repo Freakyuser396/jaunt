@@ -5,7 +5,7 @@
     "authors": ["safwyl", "sekelsta", "Shintharo12", "Freakyuser396", "dinolord919"],
     "contributors": ["scornonthecob", "qua8ion"],
     "description": "Library providing an extended rideable system with additional control patterns and stamina",
-    "version": "3.4.0-closedtesting10",
+    "version": "3.4.0-mountedattacktest.10",
     "dependencies": {
         "game": "1.22.0"
     }

@@ -57,7 +57,7 @@ namespace Jaunt.Behaviors
 
         public float AdjustedMaxStamina
         {
-            get => MaxStamina * ModSystem.Config.GlobalMaxStaminaMultiplier;
+            get => MaxStamina * (ModSystem.Config?.GlobalMaxStaminaMultiplier ?? 1f);
         }
 
         public float SprintFatigue
@@ -253,7 +253,7 @@ namespace Jaunt.Behaviors
 
             var totalPenalty = currentMountedPenalty + currentWoundedPenalty;
 
-            var staminaRegenRate = (StaminaRegenRate - totalPenalty) * ModSystem.Config.GlobalStaminaRegenMultiplier;
+            var staminaRegenRate = (StaminaRegenRate - totalPenalty) * (ModSystem.Config?.GlobalStaminaRegenMultiplier ?? 1);
 
             if (stamina < maxStamina)
             {

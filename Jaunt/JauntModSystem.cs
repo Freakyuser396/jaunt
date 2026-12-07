@@ -51,9 +51,10 @@ namespace Jaunt
             api.RegisterEntityBehaviorClass(ModId + ":walkspeed", typeof(EntityBehaviorJauntWalkspeed));
             api.RegisterEntityBehaviorClass(ModId + ":aicontrol", typeof(EntityBehaviorJauntAiControl));
             api.RegisterCollectibleBehaviorClass(ModId + ":attachments", typeof(CollectibleBehaviorJauntAttachments));
-            //api.RegisterEntityBehaviorClass(ModId + ":pettable", typeof(EntityBehaviorJauntPettable));
-            api.RegisterEntityBehaviorClass(ModId + ":raycasting", typeof(EntityBehaviorRayCasting));
-            api.RegisterEntityBehaviorClass(ModId + ":mountedextracontrols", typeof(EntityBehaviorMountedExtraControls));
+            api.RegisterEntityBehaviorClass(ModId + ":pettable", typeof(EntityBehaviorJauntPettable));
+            api.RegisterEntityBehaviorClass(ModId + ":raycasting", typeof(EntityBehaviorJauntRayCasting));
+            api.RegisterEntityBehaviorClass(ModId + ":mountedextracontrols", typeof(EntityBehaviorJauntMountedExtraControls));
+            api.RegisterEntityBehaviorClass(ModId + ":ridingexp", typeof(EntityBehaviorJauntRidingExperience));
 
 
             api.RegisterItemClass(ModId + ".iteminstrument", typeof(ItemJauntInstrument));
@@ -67,9 +68,10 @@ namespace Jaunt
             api.RegisterEntityBehaviorClass(ModId + ".walkspeed", typeof(EntityBehaviorJauntWalkspeed));
             api.RegisterEntityBehaviorClass(ModId + ".aicontrol", typeof(EntityBehaviorJauntAiControl));
             api.RegisterCollectibleBehaviorClass(ModId + ".attachments", typeof(CollectibleBehaviorJauntAttachments));
-            //api.RegisterEntityBehaviorClass(ModId + ".pettable", typeof(EntityBehaviorJauntPettable));
-            api.RegisterEntityBehaviorClass(ModId + ".raycasting", typeof(EntityBehaviorRayCasting));
-            api.RegisterEntityBehaviorClass(ModId + ".mountedextracontrols", typeof(EntityBehaviorMountedExtraControls));
+            api.RegisterEntityBehaviorClass(ModId + ".pettable", typeof(EntityBehaviorJauntPettable));
+            api.RegisterEntityBehaviorClass(ModId + ".raycasting", typeof(EntityBehaviorJauntRayCasting));
+            api.RegisterEntityBehaviorClass(ModId + ".mountedextracontrols", typeof(EntityBehaviorJauntMountedExtraControls));
+            api.RegisterEntityBehaviorClass(ModId + ".ridingexp", typeof(EntityBehaviorJauntRidingExperience));
 
             HarmonyInstance = new Harmony(ModId);
             HarmonyInstance.PatchAll();
@@ -109,120 +111,7 @@ namespace Jaunt
                 hudIconRenderer = new HudIconRenderer(api);
                 hudIconRenderer.Initialize();
             }
-
-            //capi.Input.RegisterHotKey($"{ModId}:dive", Lang.Get("Flying Mount Dive"), GlKeys.F, HotkeyType.CharacterControls);
-            //capi.Input.SetHotKeyHandler($"{ModId}:dive", OnHotkeyDive);
-            //capi.Input.RegisterHotKey($"{ModId}:attack", Lang.Get("Mount Attack"), GlKeys.G, HotkeyType.CharacterControls);
-            //capi.Input.SetHotKeyHandler($"{ModId}:attack", OnHotkeyAttack);
-
-
-    api.ChatCommands.Create("jaunt").WithDescription("Jaunt Commands").RequiresPlayer()
-        .BeginSubCommand("rayrender").WithDescription("Toggles ray rendering").HandleWith((args) =>
-            {
-                ClientJauntSettings.RayRendering = !ClientJauntSettings.RayRendering;
-
-                return TextCommandResult.Success("Ray rendering: " + (ClientJauntSettings.RayRendering ? "ON" : "OFF"));
-            }).EndSubCommand()   
-        .BeginSubCommand("steeringassist").WithDescription("Toggles steering assist across mounts").HandleWith((args) =>
-            {
-                ClientJauntSettings.SteeringAssist = !ClientJauntSettings.SteeringAssist;
-
-                return TextCommandResult.Success("Steering Assist: " + (ClientJauntSettings.SteeringAssist ? "ON" : "OFF"));
-            }).EndSubCommand();
-
-        api.Input.RegisterHotKey("jauntToggleRaycasting", "Toggle mount raycasting", GlKeys.J, HotkeyType.CharacterControls);
-        api.Input.SetHotKeyHandler("jauntToggleRaycasting", key => ToggleMountSetting(MountSetting.Raycasting));
-
-        api.Input.RegisterHotKey("jauntTogglePathFollow", "Toggle mount PathFollow", GlKeys.K, HotkeyType.CharacterControls);
-        api.Input.SetHotKeyHandler("jauntTogglePathFollow", key => ToggleMountSetting(MountSetting.PathFollow));  
-
- 
-        api.Input.RegisterHotKey("jauntMountedAttack","Mounted Attack", GlKeys.G, HotkeyType.CharacterControls);
-        api.Input.SetHotKeyHandler("jauntMountedAttack",key => OnHotKeyMountAction(MountAction.Attack));
-
-        api.Input.RegisterHotKey("jauntMountedRoar","Mounted Roar", GlKeys.R, HotkeyType.CharacterControls);
-        api.Input.SetHotKeyHandler("jauntMountedRoar",key => OnHotKeyMountAction(MountAction.Roar));
-
-        api.Input.RegisterHotKey("jauntMountedSkill1","Mounted Skill 1", GlKeys.Z, HotkeyType.CharacterControls);
-        api.Input.SetHotKeyHandler("jauntMountedSkill1",key => OnHotKeyMountAction(MountAction.Special1));
-
-        api.Input.RegisterHotKey("jauntMountedSkill2","Mounted Skill 2", GlKeys.V, HotkeyType.CharacterControls);
-        api.Input.SetHotKeyHandler("jauntMountedSkill2",key => OnHotKeyMountAction(MountAction.Special2));
         }
-
-
-        public enum MountSetting
-        {
-            Raycasting, // toggles all raycasting features on and off
-            PathFollow // toggles following paths on and off while Raycasting is active
-        }
-
-        private bool OnHotKeyMountAction(MountAction action)
-        {
-            EntityPlayer player = capi.World.Player.Entity;
-            EntityAgent mount = player.MountedOn?.Entity as EntityAgent;
-            var riderid = player.EntityId;
-
-            if (mount == null) return false;
-
-            EntityBehaviorMountedExtraControls controls =
-                mount.GetBehavior<EntityBehaviorMountedExtraControls>();
-
-            if (controls == null) return false;
-
-            controls.ExecuteAction(action,riderid);
-
-            return true;
-        }
-
-        private bool ToggleMountSetting(MountSetting setting)
-        {
-            EntityPlayer player = capi.World.Player.Entity;
-            EntityAgent mount = player.MountedOn?.Entity as EntityAgent;
-
-            if (mount == null) return false;
-
-            EntityBehaviorRayCasting raycasting = mount.GetBehavior<EntityBehaviorRayCasting>();
-
-            if (raycasting == null) return false;
-
-            //string settingName;
-            bool enabled;
-
-            switch (setting)
-            {
-                case MountSetting.Raycasting:
-                    raycasting.ToggleRaycasting();
-                    //settingName = "Mount Collision Avoidance";
-                    enabled = raycasting.RayCastPlayerToggle;
-                    break;
-
-                case MountSetting.PathFollow:
-                    raycasting.TogglePathFollow();
-                    //settingName = "Mount Path Follow";
-                    enabled = raycasting.PathFollowPlayerToggle;
-                    break;
-
-                default:
-                    return false;
-            }
-
-        //    capi.ShowChatMessage($"{settingName}: {(enabled ? "ON" : "OFF")}");
-
-            return true;
-        }
-
-        /*public bool OnHotkeyDive(KeyCombination kcb)
-            {
-            // Do dive stuff here
-            //return true;
-        }*/
-
-        /*public bool OnHotkeyAttack(KeyCombination kcb)
-        {
-            // Do attack stuff here
-            return true;
-        }*/
 
         private void CheckAndInitializeCustomHud(float dt)
         {

@@ -100,7 +100,7 @@ namespace Jaunt.Hud
             }
 
 
-            var rayCasting = player.MountedOn?.MountSupplier?.OnEntity?.GetBehavior<EntityBehaviorRayCasting>();
+            var rayCasting = player.MountedOn?.MountSupplier?.OnEntity?.GetBehavior<EntityBehaviorJauntRayCasting>();
             if (rayCasting?.RayCastPlayerToggle == true)
             {
             activeRayCastTexture = texturesDict[rayCasting.RayCastIconTexture];

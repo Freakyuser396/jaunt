@@ -41,7 +41,7 @@ namespace Jaunt
 		
 		public static bool GetObstacle(EntityAgent entity, string direction = "Ahead")
 			{
-				var rayCasting = entity.GetBehavior<EntityBehaviorRayCasting>();
+				var rayCasting = entity.GetBehavior<EntityBehaviorJauntRayCasting>();
 				switch (direction)
 				{
 					case "Ahead": return rayCasting.ObstacleAhead;
@@ -55,7 +55,7 @@ namespace Jaunt
 
 		public static (bool Ahead, bool Above, bool Below, bool Left, bool Right) GetObstacles(EntityAgent entity)
 		{
-			var rayCasting = entity.GetBehavior<EntityBehaviorRayCasting>();
+			var rayCasting = entity.GetBehavior<EntityBehaviorJauntRayCasting>();
 
 			if (rayCasting == null) return (false, false, false, false, false);
 
@@ -69,12 +69,12 @@ namespace Jaunt
 		}
 		public static void EnableRayCasting(EntityAgent entity)
 		{
-			var rayCasting = entity.GetBehavior<EntityBehaviorRayCasting>();
+			var rayCasting = entity.GetBehavior<EntityBehaviorJauntRayCasting>();
 			if (rayCasting != null) rayCasting.SyncedRayCastToggle = true;
 		}		
 		public static void DisableRayCasting(EntityAgent entity)
 		{
-			var rayCasting = entity.GetBehavior<EntityBehaviorRayCasting>();
+			var rayCasting = entity.GetBehavior<EntityBehaviorJauntRayCasting>();
 			if (rayCasting != null) rayCasting.SyncedRayCastToggle = false;
 		}
 	}

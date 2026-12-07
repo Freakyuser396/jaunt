@@ -86,7 +86,7 @@ namespace Jaunt.AiTasks
             returningHome = stayNearHome && Flyer.IsBeyondSpawn(homeMaxRange);
 
             locationPos = returningHome? Flyer.GetSpawnPosCopy(): ChooseLocation();
-			entity.GetBehavior<EntityBehaviorRayCasting>()?.UpdateWaypointRay(locationPos);
+			entity.GetBehavior<EntityBehaviorJauntRayCasting>()?.UpdateWaypointRay(locationPos);
         }
 
         public override bool ContinueExecute(float dt)
@@ -104,7 +104,7 @@ namespace Jaunt.AiTasks
                 if (locationsVisited < locationCount)
                 {
                     locationPos = ChooseLocation();
-					entity.GetBehavior<EntityBehaviorRayCasting>()?.UpdateWaypointRay(locationPos);
+					entity.GetBehavior<EntityBehaviorJauntRayCasting>()?.UpdateWaypointRay(locationPos);
                     locationsVisited++;
 
                     locationInterval = RandomLocationInterval();
@@ -159,7 +159,7 @@ namespace Jaunt.AiTasks
 
         public override void FinishExecute(bool cancelled)
         {
-    		entity.GetBehavior<EntityBehaviorRayCasting>()?.ClearWaypointRay();
+    		entity.GetBehavior<EntityBehaviorJauntRayCasting>()?.ClearWaypointRay();
             base.FinishExecute(cancelled);
         }
 
