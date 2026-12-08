@@ -73,7 +73,7 @@ namespace Jaunt.Systems
 
             if (controls == null) return false;
 
-            controls.ExecuteAction(action,riderid);
+            controls.ExecuteAction(action,player);
 
             return true;
         }

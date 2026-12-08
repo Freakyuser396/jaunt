@@ -18,6 +18,7 @@ using Vintagestory.API.Util;
 using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics.X86;
 using System.Security.Permissions;
+using HarmonyLib;
 
 
 
@@ -33,12 +34,13 @@ namespace Jaunt.Behaviors
 
     public class EntityBehaviorJauntMountedExtraControls : EntityBehavior
     {
-        private Dictionary<MountAction, MountActionConfig> actionConfigs = new();
-        private readonly Dictionary<MountAction, float> cooldownTimers = new();
+        private Dictionary<string, MountActionConfig> actionConfigs = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, float> cooldownTimers = new(StringComparer.OrdinalIgnoreCase);
 
         string actionNotConfigured;
-        string wrongGaitForAction;
         string actionOnCooldown;
+        string actionLevelLocked;
+        string wrongGaitForAction;
 
         private string pendingSound;
         private float soundTimer;
@@ -55,14 +57,14 @@ namespace Jaunt.Behaviors
         private class PendingServerAttack
         {
             public IServerPlayer Player;
-            public MountAction Action;
+            public string ActionCode;
             public float Timer;
         }
 
         public class MountActionConfig
         {
             public string Code { get; set; }
-
+            public string Type { get; set; }
             public float? Damage { get; set; }
             public float? DamageRange { get; set; }
             public float? DamageDelay { get; set; }
@@ -85,6 +87,7 @@ namespace Jaunt.Behaviors
             public float? Cooldown { get; set; }
 
             public string[] UsableIn { get; set; }
+            public int RequiredLevel { get; set; } = 0;
         }
 
         private static readonly MountAction[] AllActions = (MountAction[])Enum.GetValues(typeof(MountAction));
@@ -101,33 +104,45 @@ namespace Jaunt.Behaviors
             base.Initialize(properties, attributes);
 
             actionNotConfigured = Lang.Get("jaunt:ingameerror-action-notconfigured");
-            wrongGaitForAction = Lang.Get("jaunt:ingameerror-action-wronggait");
             actionOnCooldown = Lang.Get("jaunt:ingameerror-action-cooldown");
+            actionLevelLocked = Lang.Get("jaunt:ingameerror-action-level");
+            wrongGaitForAction = Lang.Get("jaunt:ingameerror-action-wronggait");
 
             var configs = attributes["actions"].AsObject<MountActionConfig[]>();
-            if (configs == null) LoadDefaultConfig();
+            if (configs == null) 
+            LoadDefaultConfig();
             else InitActions(configs);
         }
 
         public void InitActions(MountActionConfig[] configs)
         {
+            actionConfigs.Clear();
+
             foreach (var config in configs)
             {
-                if (string.IsNullOrEmpty(config.Code) || !Enum.TryParse(config.Code, true, out MountAction action))
+                if (string.IsNullOrEmpty(config.Code))
                 {
-                    entity.Api.Logger.Warning("[Jaunt] Invalid mount action code: " + config.Code);
+                    entity.Api.Logger.Warning("[Jaunt] Mount action has no code!");
                     continue;
                 }
 
-                if (actionConfigs.ContainsKey(action))
+                if (string.IsNullOrEmpty(config.Type) ||
+                    !Enum.TryParse(config.Type, true, out MountAction _))
                 {
-                    entity.Api.Logger.Warning("[Jaunt] Duplicate mount action: " + action);
+                    entity.Api.Logger.Warning("[Jaunt] Invalid mount action type: " + config.Type);
                     continue;
-                }                
+                }
 
-                actionConfigs.Add(action, config);
+                if (actionConfigs.ContainsKey(config.Code))
+                {
+                    entity.Api.Logger.Warning("[Jaunt] Duplicate mount action code: " + config.Code);
+                    continue;
+                }
+
+                actionConfigs.Add(config.Code, config);
             }
         }
+
         public override void AfterInitialized(bool onFirstSpawn)
         {
             base.AfterInitialized(onFirstSpawn);
@@ -138,26 +153,36 @@ namespace Jaunt.Behaviors
 #endregion initialization
 #region OnActionHotkey
 
-        public void ExecuteAction(MountAction action, long riderid)
+bool errorShown;
+        public void ExecuteAction(MountAction action, EntityPlayer rider)
         {
             if (entity.Api.Side != EnumAppSide.Client)
                 return;
 
-            if (!actionConfigs.TryGetValue(action, out var config))
+            errorShown = false;
+
+            var config = ResolveAction(action);
+
+            entity.Api.Logger.Notification($"[Jaunt] After ResolveAction - errorShown: {errorShown}");
+
+            if (errorShown) return;
+
+            if (config == null)
             {
-                ShowActionError(actionNotConfigured, action);
+                ShowActionError(wrongGaitForAction, action.ToString());
+                return;
+            }
+            string actionCode = config.Code;
+
+            if (!HasRequiredLevel(config))
+            {
+                ShowActionError(actionLevelLocked, actionCode);
                 return;
             }
 
-            if (!CanUseAction(config))
+            if (!TryStartCooldown(actionCode, config))
             {
-                ShowActionError(wrongGaitForAction, action);
-                return;
-            }
-
-            if (!TryStartCooldown(action, config))
-            {
-                ShowActionError(actionOnCooldown, action);
+                ShowActionError(actionOnCooldown, actionCode);
                 return;
             }
 
@@ -178,8 +203,53 @@ namespace Jaunt.Behaviors
 
             if (config.Damage.GetValueOrDefault() > 0)
             {
-                ExecuteEffect(action);
+                ExecuteEffect(actionCode);
             }
+        }
+
+        private bool HasRequiredLevel(MountActionConfig config)
+        {
+            if (config.RequiredLevel <= 1) return true;
+
+            var experience = entity.GetBehavior<EntityBehaviorJauntRidingExperience>();
+
+            if (experience == null) return true;
+
+            return experience.Level >= config.RequiredLevel;
+        }
+
+        private MountActionConfig ResolveAction(MountAction action)
+        {
+            string currentGait = gaitBehavior?.CurrentGait?.Code;
+            string actionType = action.ToString();
+
+            var matchingActions = actionConfigs.Values.Where(config =>
+                string.Equals(config.Type, actionType, StringComparison.OrdinalIgnoreCase)
+            );
+
+            if (matchingActions == null)
+            {                
+                ShowActionError(actionNotConfigured, action.ToString());
+                return null;
+            }
+
+            // First: Find an action specifically usable in the current gait
+            var gaitSpecificAction = matchingActions.FirstOrDefault(config =>
+                config.UsableIn != null &&
+                config.UsableIn.Length > 0 &&
+                !string.IsNullOrEmpty(currentGait) &&
+                config.UsableIn.Any(gait =>
+                    string.Equals(gait, currentGait, StringComparison.OrdinalIgnoreCase)
+                )
+            );
+
+            if (gaitSpecificAction != null)
+                return gaitSpecificAction;
+
+            // Second: Find a fallback action usable in all gaits
+            return matchingActions.FirstOrDefault(config =>
+                config.UsableIn == null || config.UsableIn.Length == 0
+            );
         }
 
         private bool CanUseAction(MountActionConfig config)
@@ -199,7 +269,7 @@ namespace Jaunt.Behaviors
 #endregion OnActionHotkey
 #region Cooldown
 
-        private bool TryStartCooldown(MountAction action, MountActionConfig config)
+        private bool TryStartCooldown(string action, MountActionConfig config)
         {
             if (cooldownTimers.TryGetValue(action, out var remaining) && remaining > 0)
                 return false;
@@ -210,9 +280,10 @@ namespace Jaunt.Behaviors
             return true;
         }
 
-        private void ShowActionError(string errorCode, MountAction action, IServerPlayer player = null)
+        private void ShowActionError(string errorCode, string actionCode, IServerPlayer player = null)
         {
-            string message = action.ToString() + " " + errorCode;
+            string message = actionCode + " " + errorCode;
+            errorShown = true;
 
             if (entity.Api.Side == EnumAppSide.Client)
             {
@@ -233,14 +304,16 @@ namespace Jaunt.Behaviors
         {
             base.OnGameTick(deltaTime);
 
-            foreach (var action in AllActions)
+            foreach (var actionCode in cooldownTimers.Keys.ToList())
             {
-                if (!cooldownTimers.TryGetValue(action, out var remaining)) continue;
+                if (!cooldownTimers.TryGetValue(actionCode, out var remaining)) continue;
 
                 remaining -= deltaTime;
 
-                if (remaining <= 0) cooldownTimers.Remove(action);
-                else cooldownTimers[action] = remaining;
+                if (remaining <= 0)
+                    cooldownTimers.Remove(actionCode);
+                else
+                    cooldownTimers[actionCode] = remaining;
             }
 
             if (entity.Api.Side == EnumAppSide.Client)
@@ -279,7 +352,7 @@ namespace Jaunt.Behaviors
                     if (pending.Timer <= 0)
                     {
                         pendingServerAttacks.RemoveAt(i);
-                        ExecuteServerEffect(pending.Player,pending.Action);
+                        ExecuteServerEffect(pending.Player,pending.ActionCode);
                     }
                 }
             }
@@ -352,12 +425,12 @@ namespace Jaunt.Behaviors
 
 #endregion Sound/Anim
 #region Server Effect 
-        public void ExecuteEffect(MountAction action)
+        public void ExecuteEffect(string actionCode)
         {
             ((IClientNetworkAPI)entity.Api.Network).SendEntityPacket(
                 entity.EntityId,
                 100,
-                new byte[] { (byte)action }
+                SerializerUtil.Serialize(actionCode)
             );
         }
 
@@ -370,18 +443,19 @@ namespace Jaunt.Behaviors
             if (packetData == null || packetData.Length < 1)
                 return;
 
-            MountAction action = (MountAction)packetData[0];
+            string actionCode = SerializerUtil.Deserialize<string>(packetData);
 
-            if (!Enum.IsDefined(typeof(MountAction), action))
+            if (string.IsNullOrEmpty(actionCode))
                 return;
 
-            if (!actionConfigs.TryGetValue(action, out var config))
+            if (!actionConfigs.TryGetValue(actionCode, out var config))
                 return;
-
+            if (!HasRequiredLevel(config))
+                return;
             if (!CanUseAction(config))
                 return;
-
-            if (!TryStartCooldown(action, config)) return;
+                
+            if (!TryStartCooldown(actionCode, config)) return;
 
             if (!config.Damage.HasValue || config.Damage.Value <= 0)
                 return;
@@ -389,17 +463,17 @@ namespace Jaunt.Behaviors
             pendingServerAttacks.Add(new PendingServerAttack
             {
                 Player = player,
-                Action = action,
+                ActionCode = actionCode,
                 Timer = config.DamageDelay ?? 0f
             });
         }
 
-        private void ExecuteServerEffect(IServerPlayer player, MountAction action)
+        private void ExecuteServerEffect(IServerPlayer player, string actionCode)
         {
             if (entity.Api.Side != EnumAppSide.Server)
                 return;
 
-            if (!actionConfigs.TryGetValue(action, out var config))
+            if (!actionConfigs.TryGetValue(actionCode, out var config))
                 return;
 
             if (!config.Damage.HasValue || config.Damage.Value <= 0)
@@ -584,9 +658,10 @@ namespace Jaunt.Behaviors
         {
             actionConfigs.Clear();
 
-            actionConfigs[MountAction.Attack] = new MountActionConfig
+            actionConfigs["movingattack"] = new MountActionConfig
             {
-                Code = "Attack",
+                Code = "movingattack",
+                Type = "Attack",
                 Damage = 8f,
                 DamageRange = 3.5f,
                 DamageDelay = 0.3f,
@@ -598,12 +673,13 @@ namespace Jaunt.Behaviors
                 Cooldown = 2.5f,
                 DamageType = "SlashingAttack",
                 DamageTier = 1,
-                UsableIn = ["walkback", "walk"]
+                UsableIn = ["walkback", "walk"],
             };
 
-            actionConfigs[MountAction.Roar] = new MountActionConfig
+            actionConfigs["idleroar"] = new MountActionConfig
             {
-                Code = "Roar",
+                Code = "idleroar",
+                Type = "Roar",
                 Damage = 20f,
                 DamageRange = 3.5f,
                 DamageDelay = 0.3f,
@@ -618,12 +694,35 @@ namespace Jaunt.Behaviors
                 Dot = true,
                 DotDuration = 5,
                 DotTicks = 20,
-                UsableIn = ["idle", "hover"]
+                UsableIn = ["idle", "hover"],
+                RequiredLevel = 5
             };
 
-            actionConfigs[MountAction.Special1] = new MountActionConfig
+            actionConfigs["movingroar"] = new MountActionConfig
             {
-                Code = "Special1",
+                Code = "movingroar",
+                Type = "Roar",
+                Damage = 20f,
+                DamageRange = 7.5f,
+                DamageDelay = 0.3f,
+                Animation = "threaten",
+                AnimationDelay = 0.2f,
+                Sound = "game:sounds/creature/hooved/generic/sniff",
+                SoundDelay = 0.4f,
+                Volume = 1f,
+                Cooldown = 2.5f,
+                DamageType = "Heal",
+                DamageTier = 2,
+                Dot = true,
+                DotDuration = 5,
+                DotTicks = 20,
+                RequiredLevel = 10
+            };
+
+            actionConfigs["specialattack1"] = new MountActionConfig
+            {
+                Code = "specialattack1",
+                Type = "Special1",
                 Damage = 8f,
                 DamageRange = 3.5f,
                 DamageDelay = 0.3f,
@@ -640,10 +739,11 @@ namespace Jaunt.Behaviors
                 DamageTier = 3,
             };
 
-            actionConfigs[MountAction.Special2] = new MountActionConfig
+            actionConfigs["specialattack2"] = new MountActionConfig
             {
-                Code = "Special2",
-                  Damage = 8f,
+                Code = "specialattack2",
+                Type = "Special1",
+                Damage = 8f,
                 DamageRange = 3.5f,
                 DamageDelay = 0.3f,
                 Animation = "attack",
@@ -657,6 +757,7 @@ namespace Jaunt.Behaviors
                 DotDuration = 5,
                 DotTicks = 20,
                 DamageTier = 4,
+                UsableIn = ["idle", "hover"],
             };
         }
 #endregion default config

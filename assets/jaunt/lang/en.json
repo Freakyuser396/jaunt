@@ -34,7 +34,8 @@
   "jaunt:blanketerror": "Cannot equip a Blanket while Armor is on!",
 
     "jaunt:ingameerror-action-notconfigured": "is not available to this mount.",
-    "jaunt:ingameerror-action-wronggait": "cannot be used in the current gait.",
+    "jaunt:ingameerror-action-level": "level too low",
     "jaunt:ingameerror-action-cooldown": "is still on cooldown.",
+    "jaunt:ingameerror-action-wronggait": "cannot be used in the current gait.",
 
 }
