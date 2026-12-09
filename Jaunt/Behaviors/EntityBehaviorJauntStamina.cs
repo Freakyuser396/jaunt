@@ -318,6 +318,30 @@ namespace Jaunt.Behaviors
             MarkDirty();
         }
 
+        // used to apply fatigue from another behavior, if the entity has enough stamina
+        public bool ReduceStamina(float amount, EnumFatigueSource source = EnumFatigueSource.Attack)
+        {
+            if (entity.World.Side == EnumAppSide.Client) return false;
+            if (!entity.Alive || amount <= 0) return false;
+
+            var actualCost = BaseFatigueRate * amount;
+
+            if (Stamina < actualCost) return false;
+
+            FatigueSource fs = new()
+            {
+                Source = source,
+                SourceEntity = entity,
+                CauseEntity = entity,
+                SourceBlock = null,
+                SourcePos = entity.Pos.XYZ
+            };
+
+            FatigueEntity(amount, fs);
+
+            return true;
+        }
+
         public override void GetInfoText(StringBuilder infotext)
         {
             if (entity.Api is not ICoreClientAPI capi) return;

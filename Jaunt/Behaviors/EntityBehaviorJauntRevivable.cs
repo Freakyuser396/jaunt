@@ -31,7 +31,7 @@ namespace Jaunt.Behaviors
         public float reviveHealth = 1f;
         public string reviveSound = null;
 
-         public override void Initialize(EntityProperties properties, JsonObject attributes)
+        public override void Initialize(EntityProperties properties, JsonObject attributes)
         {
             var jstack = attributes["reviveStack"].AsObject<JsonItemStack>();
             reviveHealth = attributes["reviveHealth"].AsFloat(0.1f);
@@ -44,37 +44,56 @@ namespace Jaunt.Behaviors
             base.Initialize(properties, attributes);
         }
 
+        public override void AfterInitialized(bool onFirstSpawn)
+        {
+            ebh = entity.GetBehavior<EntityBehaviorHealth>();
+            ebm = entity?.GetBehavior<EntityBehaviorMortallyWoundable>();
+            base.AfterInitialized(onFirstSpawn);
+        }
+
         public override void OnInteract(EntityAgent byEntity, ItemSlot itemslot, Vec3d hitPosition, EnumInteractMode mode, ref EnumHandling handled)
         {
             if (!byEntity.Controls.ShiftKey) return; // test if key needs remapping to sneak/sprint
             if (itemslot.Empty && reviveStack != null ) return;
             if (!itemslot.Empty && reviveStack == null ) return;
 
-            var ebh = entity.GetBehavior<EntityBehaviorHealth>();
-            var ebm = entity?.GetBehavior<EntityBehaviorMortallyWoundable>();
-
             bool healable = ebh != null && ebh.Health < ebh.MaxHealth;
 
             if (healable && (reviveStack == null || reviveStack != null && itemslot.Itemstack.Satisfies(reviveStack)))
                 {
-                if (entity.World.Side == EnumAppSide.Server)
-                    {
-                    entity.World.PlaySoundAt(new AssetLocation(reviveSound), entity, null, true, 16);
-                    }
                 if (reviveStack != null)
                     {
                         itemslot.TakeOut(1);
                         itemslot.MarkDirty();
                     }
-                if (!entity.Alive) entity.Revive();
-                entity.AnimManager?.StopAnimation("dead");
-                if (ebm != null) recover();
-                ebh.Health = ebh.MaxHealth * Math.Clamp(reviveHealth,0f,1f);
+                StartRevive(0f);
                 }
+        }
+        private EntityBehaviorHealth ebh;
+        private EntityBehaviorMortallyWoundable ebm;
+        public void StartRevive(float strength)
+        {
+            if (entity.World.Side == EnumAppSide.Server)
+                {
+                entity.World.PlaySoundAt(new AssetLocation(reviveSound), entity, null, true, 16);
+                }
+
+            if (!entity.Alive) entity.Revive();
+            entity.AnimManager?.StopAnimation("dead");
+            if (ebm != null) recover();
+            var maxHealth = ebh.MaxHealth;
+            var healAmount = 0f;
+
+            if (strength == 0)
+            {
+            healAmount = maxHealth * Math.Clamp(reviveHealth,0f,1f);
+            }
+            else healAmount = Math.Min(strength,maxHealth);
+
+            ebh.Health = healAmount;
         }
         private void recover()
         {
-            var ebm = entity?.GetBehavior<EntityBehaviorMortallyWoundable>();
             ebm.HealthState = EnumEntityHealthState.Recovering;
             entity.WatchedAttributes.SetFloat("regenSpeed", 1);
             entity.AnimManager?.StopAnimation("wounded-idle");

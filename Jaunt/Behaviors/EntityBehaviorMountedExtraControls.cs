@@ -1,26 +1,17 @@
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.MathTools;
-using System;
 using Vintagestory.API.Client;
 using Vintagestory.API.Server;
-
 using Vintagestory.API.Datastructures;
 using Vintagestory.GameContent;
-
-using System.Collections.Generic;
-using System.Security.Cryptography.X509Certificates;
-using System.Text.RegularExpressions;
-using System.IO;
-using System.Linq;
 using Vintagestory.API.Config;
 using Vintagestory.API.Util;
-using System.Runtime.CompilerServices;
-using System.Runtime.Intrinsics.X86;
-using System.Security.Permissions;
-using HarmonyLib;
 
-
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Formats.Tar;
 
 namespace Jaunt.Behaviors
 {
@@ -41,56 +32,66 @@ namespace Jaunt.Behaviors
         string actionOnCooldown;
         string actionLevelLocked;
         string wrongGaitForAction;
-
+        string notEnoughStaminaForAction;
         private string pendingSound;
         private float soundTimer;
 
         private AnimationMetaData pendingAnimation;
         private float animTimer;
 
-
         private EntityBehaviorGait gaitBehavior;
+        private EntityBehaviorJauntStamina staminaBehavior;
         private float volume = 1f;
 
-
         private readonly List<PendingServerAttack> pendingServerAttacks = new();
+
+        private string activeToggleAction;
+        private float executionTimer;
+        private float durationTimer;
+
         private class PendingServerAttack
         {
             public IServerPlayer Player;
             public string ActionCode;
-            public float Timer;
+            public float Timer;    
+            public float ExecutionTimer;
+            public float DurationTimer;
+            public bool Toggle;
         }
 
         public class MountActionConfig
         {
             public string Code { get; set; }
             public string Type { get; set; }
-            public float? Damage { get; set; }
-            public float? DamageRange { get; set; }
-            public float? DamageDelay { get; set; }
-            public int? DamageTier { get; set; }
+            public float Damage { get; set; } = 1;
+            public float DamageRange { get; set; } = 1;
+            public float DamageDelay { get; set; } = 0;
+            public int DamageTier { get; set; } = 1;
             public string DamageType { get; set; }
-            public float? KnockbackStrength { get; set; }
-            public double? ForwardOffset { get; set; }
+            public float KnockbackStrength { get; set; } = 0;
+            public double ForwardOffset { get; set; } = 2;
+            public float StaminaCost { get; set; } = 20;
+            public bool ToggleAction { get; set; } = false;
+            public float ExecutionInterval { get; set; } = 1;
+            public float MaxDuration { get; set; } = 2;
 
             public bool Dot { get; set; }
             public int? DotTicks { get; set; }
             public double? DotDuration { get; set; }
 
             public string Animation { get; set; }
-            public float? AnimationDelay { get; set; }
+            public float AnimationDelay { get; set; } = 0;
 
             public string Sound { get; set; }
-            public float? SoundDelay { get; set; }
-            public float? Volume { get; set; }
+            public float SoundDelay { get; set; } = 0;
+            public float Volume { get; set; } = 1;
 
-            public float? Cooldown { get; set; }
+            public float Cooldown { get; set; } = 1;
 
             public string[] UsableIn { get; set; }
             public int RequiredLevel { get; set; } = 0;
         }
 
-        private static readonly MountAction[] AllActions = (MountAction[])Enum.GetValues(typeof(MountAction));
 
         public EntityBehaviorJauntMountedExtraControls(Entity entity) : base(entity)
         {
@@ -107,6 +108,7 @@ namespace Jaunt.Behaviors
             actionOnCooldown = Lang.Get("jaunt:ingameerror-action-cooldown");
             actionLevelLocked = Lang.Get("jaunt:ingameerror-action-level");
             wrongGaitForAction = Lang.Get("jaunt:ingameerror-action-wronggait");
+            notEnoughStaminaForAction = Lang.Get("jaunt:ingameerror-action-nostamina");
 
             var configs = attributes["actions"].AsObject<MountActionConfig[]>();
             if (configs == null) 
@@ -148,35 +150,41 @@ namespace Jaunt.Behaviors
             base.AfterInitialized(onFirstSpawn);
 
             gaitBehavior = entity.GetBehavior<EntityBehaviorGait>();
+            staminaBehavior = entity.GetBehavior<EntityBehaviorJauntStamina>();
         }
 
 #endregion initialization
 #region OnActionHotkey
 
-bool errorShown;
         public void ExecuteAction(MountAction action, EntityPlayer rider)
         {
-            if (entity.Api.Side != EnumAppSide.Client)
-                return;
-
-            errorShown = false;
+            if (entity.Api.Side != EnumAppSide.Client) return;
 
             var config = ResolveAction(action);
+            if (config == null) return;
+            
+            string actionCode = config.Code;
 
-            entity.Api.Logger.Notification($"[Jaunt] After ResolveAction - errorShown: {errorShown}");
-
-            if (errorShown) return;
-
-            if (config == null)
+            if (activeToggleAction == actionCode)
             {
-                ShowActionError(wrongGaitForAction, action.ToString());
+                StopToggleAction();
                 return;
             }
-            string actionCode = config.Code;
+
+            if (activeToggleAction != null)
+            {
+                StopToggleAction();
+            }
 
             if (!HasRequiredLevel(config))
             {
                 ShowActionError(actionLevelLocked, actionCode);
+                return;
+            }
+
+            if (config.StaminaCost > 0 && staminaBehavior.Stamina < config.StaminaCost * staminaBehavior.BaseFatigueRate)
+            {
+                ShowActionError(notEnoughStaminaForAction, actionCode);
                 return;
             }
 
@@ -192,16 +200,16 @@ bool errorShown;
 
                 if (animation != null)
                 {
-                    QueueAnim(animation, config.AnimationDelay ?? 0f);
+                    QueueAnim(animation, config.AnimationDelay);
                 }
             }
 
             if (!string.IsNullOrEmpty(config.Sound))
             {
-                QueueSound(config.Sound, config.Volume ?? 1f, config.SoundDelay ?? 0f);
+                QueueSound(config.Sound, config.Volume, config.SoundDelay);
             }
 
-            if (config.Damage.GetValueOrDefault() > 0)
+            if (config.Damage > 0)
             {
                 ExecuteEffect(actionCode);
             }
@@ -218,38 +226,41 @@ bool errorShown;
             return experience.Level >= config.RequiredLevel;
         }
 
+
         private MountActionConfig ResolveAction(MountAction action)
         {
             string currentGait = gaitBehavior?.CurrentGait?.Code;
             string actionType = action.ToString();
 
-            var matchingActions = actionConfigs.Values.Where(config =>
-                string.Equals(config.Type, actionType, StringComparison.OrdinalIgnoreCase)
-            );
+            MountActionConfig fallback = null;
+            bool foundAction = false;
 
-            if (matchingActions == null)
-            {                
-                ShowActionError(actionNotConfigured, action.ToString());
-                return null;
+            foreach (var config in actionConfigs.Values)
+            {
+                if (!string.Equals(config.Type, actionType, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                foundAction = true;
+
+                if (config.UsableIn == null || config.UsableIn.Length == 0)
+                {
+                    fallback ??= config;
+                    continue;
+                }
+
+                if (!string.IsNullOrEmpty(currentGait) &&
+                    config.UsableIn.Any(gait =>
+                        string.Equals(gait, currentGait, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return config;
+                }
             }
 
-            // First: Find an action specifically usable in the current gait
-            var gaitSpecificAction = matchingActions.FirstOrDefault(config =>
-                config.UsableIn != null &&
-                config.UsableIn.Length > 0 &&
-                !string.IsNullOrEmpty(currentGait) &&
-                config.UsableIn.Any(gait =>
-                    string.Equals(gait, currentGait, StringComparison.OrdinalIgnoreCase)
-                )
-            );
+            if (fallback != null) return fallback;
 
-            if (gaitSpecificAction != null)
-                return gaitSpecificAction;
+            ShowActionError(foundAction ? wrongGaitForAction : actionNotConfigured,action.ToString());
 
-            // Second: Find a fallback action usable in all gaits
-            return matchingActions.FirstOrDefault(config =>
-                config.UsableIn == null || config.UsableIn.Length == 0
-            );
+            return null;
         }
 
         private bool CanUseAction(MountActionConfig config)
@@ -266,24 +277,47 @@ bool errorShown;
             );
         }
 
+        private void StartToggleAction(string actionCode, MountActionConfig config)
+        {
+            StopToggleAction();
+
+            activeToggleAction = actionCode;
+            executionTimer = config.ExecutionInterval;
+            durationTimer = config.MaxDuration;
+        }
+
+        private void StopToggleAction()
+        {
+            activeToggleAction = null;
+            executionTimer = 0;
+            durationTimer = 0;
+        }
+
+        public void ExecuteEffect(string actionCode)
+        {
+            ((IClientNetworkAPI)entity.Api.Network).SendEntityPacket(entity.EntityId,100,SerializerUtil.Serialize(actionCode));
+        }
+
 #endregion OnActionHotkey
 #region Cooldown
 
-        private bool TryStartCooldown(string action, MountActionConfig config)
+        private bool TryStartCooldown(string actionCode, MountActionConfig config)
         {
-            if (cooldownTimers.TryGetValue(action, out var remaining) && remaining > 0)
+            if (actionConfigs.Values
+                .Where(action => action.Type == config.Type)
+                .Any(action => cooldownTimers.TryGetValue(action.Code, out var remaining) && remaining > 0))
                 return false;
 
             if (config.Cooldown > 0)
-                cooldownTimers[action] = config.Cooldown.Value;
+                cooldownTimers[actionCode] = config.Cooldown;
 
             return true;
         }
 
+
         private void ShowActionError(string errorCode, string actionCode, IServerPlayer player = null)
         {
             string message = actionCode + " " + errorCode;
-            errorShown = true;
 
             if (entity.Api.Side == EnumAppSide.Client)
             {
@@ -353,6 +387,11 @@ bool errorShown;
                     {
                         pendingServerAttacks.RemoveAt(i);
                         ExecuteServerEffect(pending.Player,pending.ActionCode);
+                    }
+                    
+                    if (pending.Toggle)
+                    {
+                        
                     }
                 }
             }
@@ -425,14 +464,6 @@ bool errorShown;
 
 #endregion Sound/Anim
 #region Server Effect 
-        public void ExecuteEffect(string actionCode)
-        {
-            ((IClientNetworkAPI)entity.Api.Network).SendEntityPacket(
-                entity.EntityId,
-                100,
-                SerializerUtil.Serialize(actionCode)
-            );
-        }
 
         public override void OnReceivedClientPacket(IServerPlayer player,int packetId,byte[] packetData,ref EnumHandling handled)
         {
@@ -440,66 +471,60 @@ bool errorShown;
 
             handled = EnumHandling.Handled;
 
-            if (packetData == null || packetData.Length < 1)
-                return;
+            if (packetData == null || packetData.Length < 1) return;
 
             string actionCode = SerializerUtil.Deserialize<string>(packetData);
 
-            if (string.IsNullOrEmpty(actionCode))
-                return;
+            if (string.IsNullOrEmpty(actionCode)) return;
 
-            if (!actionConfigs.TryGetValue(actionCode, out var config))
-                return;
-            if (!HasRequiredLevel(config))
-                return;
-            if (!CanUseAction(config))
-                return;
-                
+            if (!actionConfigs.TryGetValue(actionCode, out var config)) return;
+            if (!HasRequiredLevel(config)) return;
+            if (!CanUseAction(config)) return;
             if (!TryStartCooldown(actionCode, config)) return;
-
-            if (!config.Damage.HasValue || config.Damage.Value <= 0)
-                return;
+            if (config.Damage == 0) return;
 
             pendingServerAttacks.Add(new PendingServerAttack
             {
                 Player = player,
                 ActionCode = actionCode,
-                Timer = config.DamageDelay ?? 0f
+                Timer = config.DamageDelay,
+                Toggle = config.ToggleAction,
+                ExecutionTimer = config.ExecutionInterval,
+                DurationTimer = config.MaxDuration
             });
         }
 
         private void ExecuteServerEffect(IServerPlayer player, string actionCode)
         {
-            if (entity.Api.Side != EnumAppSide.Server)
+
+            if ((entity.Api.Side != EnumAppSide.Server)
+                ||(!actionConfigs.TryGetValue(actionCode, out var config))
+                ||(config.Damage == 0))
                 return;
 
-            if (!actionConfigs.TryGetValue(actionCode, out var config))
-                return;
-
-            if (!config.Damage.HasValue || config.Damage.Value <= 0)
-                return;
-
-            float damage = config.Damage.Value;
-            float range = config.DamageRange ?? 3.5f;
-            int damagetier = config.DamageTier ?? 1;
+            float damage = config.Damage;
+            float range = config.DamageRange;
+            int damagetier = config.DamageTier;
 
 
             EnumDamageType damagetype = EnumDamageType.BluntAttack;
 
             if (!string.IsNullOrEmpty(config.DamageType))
             {
-                if (Enum.TryParse(config.DamageType, true, out EnumDamageType parsedType))
-                {
-                    damagetype = parsedType;
-                }
-                else
-                {
-                    entity.Api.Logger.Warning("[Jaunt] Invalid damage type: " + config.DamageType);
-                }
+                if (Enum.TryParse(config.DamageType, true, out EnumDamageType parsedType)) damagetype = parsedType;
+                else entity.Api.Logger.Warning("[Jaunt] Invalid damage type: " + config.DamageType);
             }
             
+            bool healing = damagetype == EnumDamageType.Heal;
+
+            if (config.StaminaCost > 0 && staminaBehavior?.ReduceStamina(config.StaminaCost) == false)
+            {
+                entity.Api.Logger.Warning("[Jaunt] Not enough Stamina");
+                return;
+            }
+
             Vec3d entityPos = entity.Pos.XYZ.Clone();
-            Vec3d effectCenter = GetAOECenter(entityPos,config.ForwardOffset ?? 2);
+            Vec3d effectCenter = GetEffectCenter(entityPos,config.ForwardOffset);
 
             DamageSource source = new DamageSource()
             {
@@ -507,34 +532,27 @@ bool errorShown;
                 Type = damagetype,
                 DamageTier = damagetier,
             };
+            bool excludeSelfAndRider = true;
 
-            if (damagetype == EnumDamageType.Heal)
+            if (healing)
             {
                 source.Source = EnumDamageSource.Internal;
                 source.DamageTier = 0;
+                excludeSelfAndRider = false;
             }
             else
             {
                 source.SourcePos = entityPos;
                 source.SourceEntity = entity;
-                source.KnockbackStrength = config.KnockbackStrength ?? 0;
+                source.KnockbackStrength = config.KnockbackStrength;
                 
             }
 
             if (config.Dot)
             {
-                if (damagetype == EnumDamageType.Heal)
-                {
-                source.DamageOverTimeTypeEnum = EnumDamageOverTimeEffectType.Unknown;
-                }
-                else if  (damagetype == EnumDamageType.Poison)
-                {
-                source.DamageOverTimeTypeEnum = EnumDamageOverTimeEffectType.Poison;  
-                }                
-                else
-                {
-                source.DamageOverTimeTypeEnum = EnumDamageOverTimeEffectType.Bleeding;  
-                }
+                if (healing)          source.DamageOverTimeTypeEnum = EnumDamageOverTimeEffectType.Unknown;
+                else if  (damagetype == EnumDamageType.Poison)  source.DamageOverTimeTypeEnum = EnumDamageOverTimeEffectType.Poison;                   
+                else                                            source.DamageOverTimeTypeEnum = EnumDamageOverTimeEffectType.Bleeding;  
 
                 source.TicksPerDuration = config.DotTicks ?? 10;
                 source.Duration = TimeSpan.FromSeconds(config.DotDuration ?? 2f);
@@ -544,15 +562,26 @@ bool errorShown;
 
             if (config.DamageRange != 0)
             {
-            VisualizeAOE(effectCenter, (float)config.DamageRange, color);
+            VisualizeEffectArea(effectCenter, (float)config.DamageRange, color);
             }
 
             var nearbyEntities = entity.World.GetEntitiesAround(effectCenter,range,range);
 
             foreach (Entity candidate in nearbyEntities)
             {
-                if (candidate == entity || candidate.EntityId == player.Entity.EntityId) continue;
-                if (candidate is not EntityAgent agent || !agent.Alive) continue;
+                if (excludeSelfAndRider && (candidate == entity || candidate.EntityId == player.Entity.EntityId)) continue;
+                if (candidate is not EntityAgent agent) continue;
+
+                if (!agent.Alive && healing)
+                { 
+                    var ebr = agent.GetBehavior<EntityBehaviorJauntRevivable>();
+                    if (ebr is not null)
+                    {
+                        ebr.StartRevive(damage);
+                    }
+
+                    continue;
+                }
 
                 var Hitpos = candidate.Pos.Copy();
 
@@ -564,14 +593,14 @@ bool errorShown;
                 if (distance < range)
                 {
                 candidate.ReceiveDamage(source, damage);
-                SpawnHitParticles(candidate, color); 
+                VisualizeEntityHit(candidate, color); 
                 entity.Api.Logger.Notification("[Jaunt] Mounted attack hit  " + agent.Code + " " + agent.EntityId + " | distance: " + distance + " | damagetype: " + damagetype);
                 }
                 else entity.Api.Logger.Notification("[Jaunt] Mounted attack Out of range for  " + agent.Code + " " + agent.EntityId + " | distance: " + distance);
           }
         }
 
-        private Vec3d GetAOECenter(Vec3d entityPos, double distance)
+        private Vec3d GetEffectCenter(Vec3d entityPos, double distance)
         {
             float yaw = entity.Pos.Yaw;
 
@@ -581,7 +610,6 @@ bool errorShown;
                 entityPos.Z + Math.Cos(yaw) * distance
             );
         }
-
 
 #endregion Server Effect
 #region Particles
@@ -596,10 +624,8 @@ bool errorShown;
             };
         }
 
-
-        private void SpawnHitParticles(Entity target, int color)
+        private void VisualizeEntityHit(Entity target, int color)
         {
-
             Vec3d pos = target.Pos.XYZ.Add(0,target.LocalEyePos.Y / 2,0);
 
             entity.World.SpawnParticles(
@@ -616,7 +642,7 @@ bool errorShown;
             );
         }
 
-        private void VisualizeAOE(Vec3d effectCenter, double radius, int color)
+        private void VisualizeEffectArea(Vec3d effectCenter, double radius, int color)
         {
             int segments = Math.Max(12, (int)Math.Ceiling(radius / 0.5) * 6);
 
@@ -644,14 +670,7 @@ bool errorShown;
             }
         }
 
-
 #endregion Particles
-
-        public override string PropertyName()
-        {
-            return "jaunt:mountedextracontrols";
-        }
-
 #region default config
 
         private void LoadDefaultConfig()
@@ -675,91 +694,13 @@ bool errorShown;
                 DamageTier = 1,
                 UsableIn = ["walkback", "walk"],
             };
-
-            actionConfigs["idleroar"] = new MountActionConfig
-            {
-                Code = "idleroar",
-                Type = "Roar",
-                Damage = 20f,
-                DamageRange = 3.5f,
-                DamageDelay = 0.3f,
-                Animation = "threaten",
-                AnimationDelay = 0.2f,
-                Sound = "game:sounds/creature/hooved/generic/sniff",
-                SoundDelay = 0.4f,
-                Volume = 1f,
-                Cooldown = 2.5f,
-                DamageType = "Heal",
-                DamageTier = 2,
-                Dot = true,
-                DotDuration = 5,
-                DotTicks = 20,
-                UsableIn = ["idle", "hover"],
-                RequiredLevel = 5
-            };
-
-            actionConfigs["movingroar"] = new MountActionConfig
-            {
-                Code = "movingroar",
-                Type = "Roar",
-                Damage = 20f,
-                DamageRange = 7.5f,
-                DamageDelay = 0.3f,
-                Animation = "threaten",
-                AnimationDelay = 0.2f,
-                Sound = "game:sounds/creature/hooved/generic/sniff",
-                SoundDelay = 0.4f,
-                Volume = 1f,
-                Cooldown = 2.5f,
-                DamageType = "Heal",
-                DamageTier = 2,
-                Dot = true,
-                DotDuration = 5,
-                DotTicks = 20,
-                RequiredLevel = 10
-            };
-
-            actionConfigs["specialattack1"] = new MountActionConfig
-            {
-                Code = "specialattack1",
-                Type = "Special1",
-                Damage = 8f,
-                DamageRange = 3.5f,
-                DamageDelay = 0.3f,
-                Animation = "attack",
-                AnimationDelay = 0.2f,
-                Sound = "game:sounds/creature/hooved/generic/sniff",
-                SoundDelay = 0.4f,
-                Volume = 1f,
-                Cooldown = 2.5f,
-                DamageType = "Poison",
-                Dot = true,
-                DotDuration = 5,
-                DotTicks = 20,
-                DamageTier = 3,
-            };
-
-            actionConfigs["specialattack2"] = new MountActionConfig
-            {
-                Code = "specialattack2",
-                Type = "Special1",
-                Damage = 8f,
-                DamageRange = 3.5f,
-                DamageDelay = 0.3f,
-                Animation = "attack",
-                AnimationDelay = 0.2f,
-                Sound = "game:sounds/creature/hooved/generic/sniff",
-                SoundDelay = 0.4f,
-                Volume = 1f,
-                Cooldown = 2.5f,
-                DamageType = "Crushing",
-                Dot = true,
-                DotDuration = 5,
-                DotTicks = 20,
-                DamageTier = 4,
-                UsableIn = ["idle", "hover"],
-            };
         }
+
 #endregion default config
+
+        public override string PropertyName()
+        {
+            return "jaunt:mountedextracontrols";
+        }
     }
 }

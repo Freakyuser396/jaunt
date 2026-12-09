@@ -82,6 +82,8 @@ namespace Jaunt.Behaviors
             minXpMult = attributes["minXpMultiplier"].AsDouble(0.1f);
             xpMultiplier = minXpMult;
             maxXpMult = attributes["maxXpMultiplier"].AsDouble(0.5f);
+
+            if (entity.Api.Side != EnumAppSide.Server) return;
             entity.Api.Event.EntityMounted += OnMounted;
             entity.Api.Event.EntityUnmounted += OnUnmounted;
         }
@@ -89,34 +91,10 @@ namespace Jaunt.Behaviors
         public override void AfterInitialized(bool onFirstSpawn)
         {
             base.AfterInitialized(onFirstSpawn);
-
             if (entity.Api.Side != EnumAppSide.Server) return;
-
-
-            if (TotalXp <= 0)
-            {
-                double oldRidingTime = entity.WatchedAttributes.GetDouble("RidingTimeKey", 0);
-
-                if (oldRidingTime > 0)
-                {
-                    double migratedXp = oldRidingTime / 10;
-                    UpdateXp(migratedXp);
-
-                    entity.Api.Logger.Notification(
-                        "[Jaunt] Migrated riding time to XP for {0} | XP: {1:F2}",
-                        entity.Code,
-                        migratedXp
-                    );
-                }
-            }
-
-            if (IsOccupied())
-            {
-                StartRidingSession();
-            }
+            if (IsOccupied()) StartRidingSession();
 
             currentlvl = Level;
-            
             entity.Api.Logger.Notification("[Jaunt] Riding XP Initialized for {0}",entity.Code);
         }
 
@@ -243,6 +221,7 @@ namespace Jaunt.Behaviors
             if (!isBeingRidden) return;
 
             SetRidingXp();
+            entity.Api.Logger.Notification("[Jaunt] Riding XP for {0} | XP: {1:F2} | Level: {2}",entity.Code,TotalXp,Level);
 
             isBeingRidden = false;
             currentSpeed = 0;
@@ -288,30 +267,22 @@ namespace Jaunt.Behaviors
             }
         }
 
-
 #region Listeners and Info
 
         private void OnMounted(EntityAgent passenger, IMountableSeat seat)
         {
             if (seat.Entity != entity) return;           
-            
             if (entity.Api.Side != EnumAppSide.Server) return;
 
-            entity.Api.Logger.Notification("[Jaunt] StartRidingSession");
             StartRidingSession();
-
         }
 
         private void OnUnmounted(EntityAgent passenger, IMountableSeat seat)
         {
             if (seat.Entity != entity) return;
-
             if (entity.Api.Side != EnumAppSide.Server) return;
 
             if (IsOccupied()) return;
-
-            entity.Api.Logger.Notification("[Jaunt] StopRidingSession");
-            entity.Api.Logger.Notification("[Jaunt] Riding XP for {0} | XP: {1:F2} | Level: {2}",entity.Code,TotalXp,Level);
             StopRidingSession();
         }
 
@@ -320,13 +291,10 @@ namespace Jaunt.Behaviors
             if (entity.Api is not ICoreClientAPI) return;
 
             int level = Level;
-
             double currentXp = CurrentLevelXp;
             double requiredXp = XpForNextLevel;
 
-            infotext.AppendLine(
-                $"Riding Lvl: {level} | XP: {currentXp:F1}/{requiredXp:F1}"
-            );
+            infotext.AppendLine($"Riding Lvl: {level} | XP: {currentXp:F1}/{requiredXp:F1} | Total: {TotalXp:F1}");
         }
 
 #endregion Listeners and Info

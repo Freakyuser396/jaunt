@@ -92,7 +92,7 @@ namespace Jaunt
 				api.RegisterAiTask<AiTasks.AiTaskJauntFlyLand>("jaunt:flyland");
 				api.RegisterAiTask<AiTasks.AiTaskJauntFlyBase>("jaunt:flybase");
 				api.RegisterAiTask<AiTasks.AiTaskJauntSeekEntity>("jaunt:seekentity");
-				api.RegisterAiTask<AiTasks.AiTaskJauntFlyTo>("jaunt:flyto");
+			//	api.RegisterAiTask<AiTasks.AiTaskJauntFlyTo>("jaunt:flyto");
 			//	api.RegisterAiTask<AiTasks.AiTaskJauntComeToOwner>("jaunt:cometoowner");
 
         }

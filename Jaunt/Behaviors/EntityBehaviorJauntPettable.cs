@@ -26,9 +26,7 @@ namespace Jaunt.Behaviors
         {
             base.Initialize(properties, attributes);
 
-            petAnim = attributes["greetAnim"].AsString();
-            if (petAnim == null) petAnim = attributes["petAnim"].AsString("Greet");
-
+            petAnim = attributes["petAnim"].AsString();
             petStartTime = attributes["petStartTime"].AsFloat(0.6f);
             petRange = attributes["petRange"].AsDouble(5f);
 
@@ -70,7 +68,7 @@ namespace Jaunt.Behaviors
                     tmgr.StopTask(typeof(AiTaskWander));
                     tmgr.StopTask(typeof(AiTaskSeekEntity));
                     tmgr.StopTask(typeof(AiTaskGotoEntity));
-                }               
+                }
                 if (petDurationS >= petStartTime && !animstarted)
                 {
                     entity.World.Logger.Notification("[Jaunt] Entity {0} started getting pet",entity.Code);
@@ -79,6 +77,7 @@ namespace Jaunt.Behaviors
                         entity.AnimManager.StartAnimation(petAnim);
                         animstarted = true;
                     }
+                entity.WatchedAttributes.SetLong("TaskTargetEntity",byEntity?.EntityId ?? 0);
                 }
             }
             else petDurationS = 0;
@@ -99,6 +98,7 @@ namespace Jaunt.Behaviors
             if (petDurationS > 0)
             {
                 entity.World.Logger.Notification("[Jaunt] Entity {0} was petted for {1:F2} seconds",entity.Code,petDurationS);
+                entity.WatchedAttributes.SetLong("TaskTargetEntity", 0);
                 petDurationS = 0;
 
                 if (petAnim != null)
