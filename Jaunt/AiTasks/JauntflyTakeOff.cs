@@ -39,6 +39,7 @@ namespace Jaunt.AiTasks
 		string takeoffAnimation;
 		string ascendAnimation;
 		string cruiseAnimation;
+		int liftcounter;
 
 		private EntityFlyingAgent Flyer => entity as EntityFlyingAgent;
 
@@ -101,6 +102,7 @@ namespace Jaunt.AiTasks
 			lastY = entity.Pos.Y;
 			flyUpAnimationStarted = false;
 			completed = false;
+			liftcounter = 0;
 
 			DebugLog($"[FlightDebug] Takeoff clearance confirmed for {clearanceHeight:0.#} blocks. Starting at Y {entity.Pos.Y:0.0}, target Y {desiredYPos:0.0}.");
 			Flyer.SetAiFlightAnimation(takeoffAnimation);
@@ -155,11 +157,13 @@ namespace Jaunt.AiTasks
 				entity.Controls.WalkVector.Y = 2 * moveSpeed;
 				entity.Controls.FlyVector.Y = 2 * moveSpeed;
 			}
+
 			if (entity.FeetInLiquid)
             {
-                entity.Pos.Motion.Y += 0.001f;
-                entity.Api.Logger.Notification( $"[Jaunt Water Takeoff] " +$"Y={entity.Pos.Y:0.00}, " + $"Target={desiredYPos:0.00}, ");
+				liftcounter++;
+                entity.Pos.Motion.Y += 0.001f * liftcounter;
             }
+			else liftcounter = 0;
 
 			//Switch to the climb animation once clearly off the ground
 			if (!flyUpAnimationStarted && entity.Pos.Y - groundY >= 2)

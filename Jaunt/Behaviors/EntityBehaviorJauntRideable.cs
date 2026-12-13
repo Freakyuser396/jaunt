@@ -89,7 +89,7 @@ namespace Jaunt.Behaviors
             baseAcceleration = attributes["smoothTurningConfig"]["baseAcceleration"].AsDouble(0.1f);
             yawMultiplierEffectiveness = attributes["smoothTurningConfig"]["yawMultiplierEffectiveness"].AsDouble(5f);
 
-            customJump = attributes["JumpConfig"]["customJump"].AsBool(true);
+            customJump = attributes["JumpConfig"]["customJump"].AsBool(false);
             jumpStrength = attributes["JumpConfig"]["jumpStrength"].AsDouble(0.12f);
             variableJump = attributes["JumpConfig"]["variableJump"].AsBool(true);
             maxCharge = attributes["JumpConfig"]["maxCharge"].AsDouble(300);

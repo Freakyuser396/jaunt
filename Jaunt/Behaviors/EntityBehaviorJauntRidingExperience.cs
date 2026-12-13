@@ -33,7 +33,7 @@ namespace Jaunt.Behaviors
         private const long SaveIntervalMs = 5000;
         private const long SpeedSampleIntervalMs = 500;
 
-        private const double BaseXpPerLvl = 10;
+        private const double BaseXpPerLvl = 50;
         private const double GrowthRate = 1.12;
 
         private bool isBeingRidden;
@@ -68,6 +68,15 @@ namespace Jaunt.Behaviors
         double minXpMult;
         double maxXpMult;
         private int currentlvl;
+
+        public int StaminaBonusAmount;
+        public int StaminaBonusLvlInterval;
+
+        public int HealthBonusAmount;
+        public int HealthBonusLvlInterval;
+
+        EntityBehaviorJauntStamina ebs;
+        EntityBehaviorHealth ebh;
         public EntityBehaviorJauntRidingExperience(Entity entity) : base(entity)
         {
         }
@@ -79,9 +88,14 @@ namespace Jaunt.Behaviors
         {
             base.Initialize(properties, attributes);
             maxSpeed = attributes["maxSpeed"].AsFloat(0.4f);
-            minXpMult = attributes["minXpMultiplier"].AsDouble(0.1f);
+            minXpMult = attributes["minXpMultiplier"].AsDouble(0.01f);
             xpMultiplier = minXpMult;
             maxXpMult = attributes["maxXpMultiplier"].AsDouble(0.5f);
+
+            StaminaBonusAmount = attributes["StaminaBonus"]["Amount"].AsInt(1);
+            StaminaBonusLvlInterval = attributes["StaminaBonus"]["LvlInterval"].AsInt(1);
+            HealthBonusAmount = attributes["HealthBonus"]["Amount"].AsInt(1);
+            HealthBonusLvlInterval = attributes["HealthBonus"]["LvlInterval"].AsInt(2);
 
             if (entity.Api.Side != EnumAppSide.Server) return;
             entity.Api.Event.EntityMounted += OnMounted;
@@ -93,9 +107,11 @@ namespace Jaunt.Behaviors
             base.AfterInitialized(onFirstSpawn);
             if (entity.Api.Side != EnumAppSide.Server) return;
             if (IsOccupied()) StartRidingSession();
+            ebs = entity.GetBehavior<EntityBehaviorJauntStamina>();
+            ebh = entity.GetBehavior<EntityBehaviorHealth>();
 
             currentlvl = Level;
-            entity.Api.Logger.Notification("[Jaunt] Riding XP Initialized for {0}",entity.Code);
+            UpdateLevelBonuses();
         }
 
 #endregion Initialize
@@ -111,11 +127,7 @@ namespace Jaunt.Behaviors
             bool shouldlog = false;
             if (now - lastSpeedSampleMs >= SpeedSampleIntervalMs)
             {
-                var motion = entity.Pos.Motion;
-                currentSpeed = Math.Sqrt(motion.X * motion.X + motion.Z * motion.Z);
-                double normalizedSpeed = Math.Clamp(currentSpeed / maxSpeed, 0, 1);
-                xpMultiplier = GetXpMultiplier(normalizedSpeed);
-
+                xpMultiplier = GetXpMultiplier();
                 lastSpeedSampleMs = now;
             }
 
@@ -128,7 +140,7 @@ namespace Jaunt.Behaviors
                 ShouldUpdateLevel();
 
                 lastSaveMs = now;
-                shouldlog = true;
+             //   shouldlog = true;
             }
 
             if (shouldlog)
@@ -137,14 +149,9 @@ namespace Jaunt.Behaviors
                 double xptonextlvl = XpForNextLevel - currentXp;
                 double timeToNextLvl = xptonextlvl / xpMultiplier;
 
-                entity.Api.Logger.Notification(
+                    entity.Api.Logger.Notification(
                     "[Jaunt] RidingSession: Lvl: {0:F0} | XP/sec: {1:F2} | XP: {2:F2} / {3:F2} | Next lvl in: {4:F0}s",
-                    currentlvl,
-                    xpMultiplier,
-                    currentXp,
-                    XpForNextLevel,
-                    timeToNextLvl
-                );
+                    currentlvl,xpMultiplier,currentXp,XpForNextLevel, timeToNextLvl);
             }
         }
 
@@ -221,7 +228,7 @@ namespace Jaunt.Behaviors
             if (!isBeingRidden) return;
 
             SetRidingXp();
-            entity.Api.Logger.Notification("[Jaunt] Riding XP for {0} | XP: {1:F2} | Level: {2}",entity.Code,TotalXp,Level);
+        //    entity.Api.Logger.Notification("[Jaunt] Riding XP for {0} | XP: {1:F2} | Level: {2}",entity.Code,TotalXp,Level);
 
             isBeingRidden = false;
             currentSpeed = 0;
@@ -251,20 +258,40 @@ namespace Jaunt.Behaviors
             UpdateXp(TotalXp + pendingXp);
             pendingXp = 0;
         }
-
-        private double GetXpMultiplier(double normalizedSpeed)
+private IServerPlayer ridingPlayer;
+        private double GetXpMultiplier()
         {
-            return minXpMult + (maxXpMult - minXpMult) * normalizedSpeed;
+                var motion = entity.Pos.Motion;
+                currentSpeed = Math.Sqrt(motion.X * motion.X + motion.Z * motion.Z);
+                double normalizedSpeed = Math.Clamp(currentSpeed / maxSpeed, 0, 1);
+                xpMultiplier =  minXpMult + (maxXpMult - minXpMult) * normalizedSpeed;
+                return xpMultiplier;
         }
-
-        private void ShouldUpdateLevel()
+        private bool ShouldUpdateLevel()
         {
             int level = GetLevel(TotalXp);
-            if (currentlvl < level)
+            if (currentlvl != level)
             {
                 currentlvl = level;
-                entity.Api.Logger.Notification("[Jaunt] {0} Leveled up | XP: {1:F2} | Level: {2}",entity.Code,TotalXp, level);
+            //    entity.Api.Logger.Notification("[Jaunt] {0} Leveled up | XP: {1:F2} | Level: {2}",entity.Code,TotalXp, level);
+                string customName =  entity.WatchedAttributes.GetTreeAttribute("nametag")?.GetString("name") ?? entity.GetName();
+                if (customName == "") customName = entity.GetName();
+                
+                ((ICoreServerAPI)entity.Api).SendIngameDiscovery(ridingPlayer,"jaunt:ridingxp-levelup",null,customName,currentlvl);
+
+                UpdateLevelBonuses();
+                return true;
             }
+            return false;
+        }
+
+        private void UpdateLevelBonuses()
+        {
+            int stamBonus = currentlvl / Math.Max(1, StaminaBonusLvlInterval) * StaminaBonusAmount;
+            int healthBonus = currentlvl / Math.Max(1, HealthBonusLvlInterval) * HealthBonusAmount;
+
+            ebs?.SetMaxStamina(stamBonus);
+            ebh?.SetMaxHealthModifiers("jaunt:bonushealth", healthBonus);
         }
 
 #region Listeners and Info
@@ -274,6 +301,7 @@ namespace Jaunt.Behaviors
             if (seat.Entity != entity) return;           
             if (entity.Api.Side != EnumAppSide.Server) return;
 
+            ridingPlayer = (passenger as EntityPlayer)?.Player as IServerPlayer;
             StartRidingSession();
         }
 
@@ -284,8 +312,8 @@ namespace Jaunt.Behaviors
 
             if (IsOccupied()) return;
             StopRidingSession();
+            ridingPlayer = null;
         }
-
         public override void GetInfoText(StringBuilder infotext)
         {
             if (entity.Api is not ICoreClientAPI) return;
@@ -294,7 +322,12 @@ namespace Jaunt.Behaviors
             double currentXp = CurrentLevelXp;
             double requiredXp = XpForNextLevel;
 
-            infotext.AppendLine($"Riding Lvl: {level} | XP: {currentXp:F1}/{requiredXp:F1} | Total: {TotalXp:F1}");
+            double timeToNextLvl = (XpForNextLevel - currentXp) / GetXpMultiplier();
+            TimeSpan time = TimeSpan.FromSeconds(timeToNextLvl);
+            string str = $"{(int)time.TotalHours:D1}:{time.Minutes:D2}:{time.Seconds:D2}";
+
+        //    infotext.AppendLine($"Riding Lvl: {level} | XP: {currentXp:F1}/{requiredXp:F1} | Total: {TotalXp:F1} | Next level in: {str}");
+            infotext.AppendLine($"Riding Lvl: {level} | XP: {currentXp:F1}/{requiredXp:F1} | Next level in: {str}");
         }
 
 #endregion Listeners and Info

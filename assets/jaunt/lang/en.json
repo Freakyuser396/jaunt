@@ -33,10 +33,18 @@
   "jaunt:armorerror": "Cannot equip Armor while a Blanket is on!",
   "jaunt:blanketerror": "Cannot equip a Blanket while Armor is on!",
 
-    "jaunt:ingameerror-action-notconfigured": "is not available to this mount.",
-    "jaunt:ingameerror-action-level": "level too low",
-    "jaunt:ingameerror-action-cooldown": "is still on cooldown.",
-    "jaunt:ingameerror-action-wronggait": "No action of this type configured for the current gait",
-    "jaunt:ingameerror-action-nostamina": "Not enough stamina for this action",
+  "jaunt:ingameerror-action-notconfigured": "{0} is not available to this mount.",
+  "jaunt:ingameerror-action-level": "level too low for {0}",
+  "jaunt:ingameerror-action-cooldown": "{0} is still on cooldown.",
+  "jaunt:ingameerror-action-wronggait": "No action for key {0} configured for the current gait",
+  "jaunt:ingameerror-action-nostamina": "Not enough stamina for {0}",
 
+  "jaunt:hotkey-mounted-action1": "Jaunt Mounted Action 1",
+  "jaunt:hotkey-mounted-action2": "Jaunt Mounted Action 2",
+  "jaunt:hotkey-mounted-action3": "Jaunt Mounted Action 3",
+  "jaunt:hotkey-mounted-action4": "Jaunt Mounted Action 4",
+
+  "jaunt:hotkey-raycasting-collisionavoidance": "Jaunt Mounted Collision Avoidance Toggle",
+  "jaunt:hotkey-raycasting-pathfollow": "Jaunt Mounted Pathfollow Toggle",
+  "ingamediscovery-jaunt:ridingxp-levelup": "{0} reached level {1}",
 }

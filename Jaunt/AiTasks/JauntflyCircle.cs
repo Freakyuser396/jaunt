@@ -212,6 +212,12 @@ namespace Jaunt.AiTasks
 				entity.Controls.FlyVector.Y = 2 * moveSpeed;
 			}
 
+            if (entity.FeetInLiquid)
+            {
+				entity.Controls.FlyVector.Add(0, 1, 0);
+				entity.Pos.Motion.Y =+ 0.1;
+            }
+
 			double speed = entity.Pos.Motion.Length();
 			if (speed > 0.01)
 			{

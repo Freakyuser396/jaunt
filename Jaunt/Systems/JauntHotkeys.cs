@@ -34,24 +34,23 @@ namespace Jaunt.Systems
         {
             capi = api;
 
-            api.Input.RegisterHotKey("jauntToggleRaycasting", "Toggle mount raycasting", GlKeys.J, HotkeyType.CharacterControls);
+            api.Input.RegisterHotKey("jauntToggleRaycasting",Lang.Get("jaunt:hotkey-raycasting-collisionavoidance"), GlKeys.J, HotkeyType.CharacterControls);
             api.Input.SetHotKeyHandler("jauntToggleRaycasting", key => ToggleMountSetting(MountSetting.Raycasting));
 
-            api.Input.RegisterHotKey("jauntTogglePathFollow", "Toggle mount PathFollow", GlKeys.K, HotkeyType.CharacterControls);
+            api.Input.RegisterHotKey("jauntTogglePathFollow",Lang.Get("jaunt:hotkey-raycasting-pathfollow"), GlKeys.K, HotkeyType.CharacterControls);
             api.Input.SetHotKeyHandler("jauntTogglePathFollow", key => ToggleMountSetting(MountSetting.PathFollow));  
-
     
-            api.Input.RegisterHotKey("jauntMountedAttack","Mounted Attack", GlKeys.G, HotkeyType.CharacterControls);
-            api.Input.SetHotKeyHandler("jauntMountedAttack",key => OnHotKeyMountAction(MountAction.Attack));
+            api.Input.RegisterHotKey("jauntMountedAttack",Lang.Get("jaunt:hotkey-mounted-action1"), GlKeys.G, HotkeyType.CharacterControls);
+            api.Input.SetHotKeyHandler("jauntMountedAttack",key => OnHotKeyMountAction(MountAction.Action1));
 
-            api.Input.RegisterHotKey("jauntMountedRoar","Mounted Roar", GlKeys.R, HotkeyType.CharacterControls);
-            api.Input.SetHotKeyHandler("jauntMountedRoar",key => OnHotKeyMountAction(MountAction.Roar));
+            api.Input.RegisterHotKey("jauntMountedRoar",Lang.Get("jaunt:hotkey-mounted-action2"), GlKeys.R, HotkeyType.CharacterControls);
+            api.Input.SetHotKeyHandler("jauntMountedRoar",key => OnHotKeyMountAction(MountAction.Action2));
 
-            api.Input.RegisterHotKey("jauntMountedSkill1","Mounted Skill 1", GlKeys.Z, HotkeyType.CharacterControls);
-            api.Input.SetHotKeyHandler("jauntMountedSkill1",key => OnHotKeyMountAction(MountAction.Special1));
+            api.Input.RegisterHotKey("jauntMountedSkill1",Lang.Get("jaunt:hotkey-mounted-action3"), GlKeys.Z, HotkeyType.CharacterControls);
+            api.Input.SetHotKeyHandler("jauntMountedSkill1",key => OnHotKeyMountAction(MountAction.Action3));
 
-            api.Input.RegisterHotKey("jauntMountedSkill2","Mounted Skill 2", GlKeys.V, HotkeyType.CharacterControls);
-            api.Input.SetHotKeyHandler("jauntMountedSkill2",key => OnHotKeyMountAction(MountAction.Special2));
+            api.Input.RegisterHotKey("jauntMountedSkill2",Lang.Get("jaunt:hotkey-mounted-action4"), GlKeys.V, HotkeyType.CharacterControls);
+            api.Input.SetHotKeyHandler("jauntMountedSkill2",key => OnHotKeyMountAction(MountAction.Action4));
 
         }
         public enum MountSetting

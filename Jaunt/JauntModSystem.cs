@@ -55,6 +55,8 @@ namespace Jaunt
             api.RegisterEntityBehaviorClass(ModId + ":raycasting", typeof(EntityBehaviorJauntRayCasting));
             api.RegisterEntityBehaviorClass(ModId + ":mountedextracontrols", typeof(EntityBehaviorJauntMountedExtraControls));
             api.RegisterEntityBehaviorClass(ModId + ":ridingexp", typeof(EntityBehaviorJauntRidingExperience));
+            api.RegisterEntityBehaviorClass(ModId + ":particles", typeof(EntityBehaviorJauntParticles));
+            api.RegisterEntityBehaviorClass(ModId + ":lookat",typeof(EntityBehaviorJauntLookAt));
 
 
             api.RegisterItemClass(ModId + ".iteminstrument", typeof(ItemJauntInstrument));
@@ -72,6 +74,8 @@ namespace Jaunt
             api.RegisterEntityBehaviorClass(ModId + ".raycasting", typeof(EntityBehaviorJauntRayCasting));
             api.RegisterEntityBehaviorClass(ModId + ".mountedextracontrols", typeof(EntityBehaviorJauntMountedExtraControls));
             api.RegisterEntityBehaviorClass(ModId + ".ridingexp", typeof(EntityBehaviorJauntRidingExperience));
+            api.RegisterEntityBehaviorClass(ModId + ".particles", typeof(EntityBehaviorJauntParticles));
+            api.RegisterEntityBehaviorClass(ModId + ".lookat",typeof(EntityBehaviorJauntLookAt));
 
             HarmonyInstance = new Harmony(ModId);
             HarmonyInstance.PatchAll();

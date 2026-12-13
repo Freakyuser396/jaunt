@@ -75,12 +75,14 @@ namespace Jaunt.Behaviors
             if (damageSource.SourceEntity != null && damageSource.Type != EnumDamageType.Heal && ebr != null)
             {
             int index = 0;
+            bool hasArmor = false;
                 foreach (var slot in ebr.Inventory)
                 {
                     if (!slot.Empty)
                     {
                             if (slot.Itemstack.Collectible.Attributes["isMountArmor"].AsBool())
-                                {          
+                                {        
+                                    hasArmor = true;  
                                     float durabilityLeft = slot.Itemstack.Collectible.GetRemainingDurability(slot.Itemstack);
                                     int durabilityLeftInt = slot.Itemstack.Collectible.GetRemainingDurability(slot.Itemstack);
                                     float maxDurability = slot.Itemstack.Collectible.GetMaxDurability(slot.Itemstack);
@@ -97,7 +99,7 @@ namespace Jaunt.Behaviors
                                     int newdurability = durabilityLeftInt - damageInt;
 
                                     slot.Itemstack.Collectible.SetDurability(slot.Itemstack, newdurability);
-                                    onAttachmentToggled();
+                                    
                                     slot.MarkDirty();
                                     ebr.Inventory.MarkSlotDirty(index);
                                 }
@@ -105,6 +107,7 @@ namespace Jaunt.Behaviors
                      
                     index++;                         
                 }
+                if (hasArmor) onAttachmentToggled();
             }
         }
     }

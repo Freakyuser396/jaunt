@@ -338,6 +338,7 @@ namespace Jaunt.AiTasks
 		{
 			DebugLog($"[FlightDebug] Dive: {reason} Forcing landing.");
 			Flyer.RequestLanding();
+			Flyer.LandingRequested = true;
 			entity.Controls.WalkVector.Set(0, 0, 0);
 			entity.Controls.FlyVector.Set(0, 0, 0);
 			entity.Pos.Motion.X = 0;

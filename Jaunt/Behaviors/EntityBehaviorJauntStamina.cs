@@ -55,9 +55,15 @@ namespace Jaunt.Behaviors
             set => StaminaTree.SetFloat("maxstamina", value);
         }
 
+        public float BonusMaxStamina
+        {
+            get => StaminaTree.GetFloat("bonusmaxstamina");
+            set => StaminaTree.SetFloat("bonusmaxstamina", value);
+        }
+
         public float AdjustedMaxStamina
         {
-            get => MaxStamina * (ModSystem.Config?.GlobalMaxStaminaMultiplier ?? 1f);
+            get => (MaxStamina + BonusMaxStamina) * (ModSystem.Config?.GlobalMaxStaminaMultiplier ?? 1f);
         }
 
         public float SprintFatigue
@@ -158,7 +164,7 @@ namespace Jaunt.Behaviors
 
             // Refresh stamina config values from json
             MaxStamina = attributes["maxstamina"].AsFloat(ModSystem.Config.DefaultMaxStamina);
-            Stamina = Math.Clamp(Stamina, 0, MaxStamina); // Ensure stamina is in bounds on reload in case max stamina changed
+            Stamina = Math.Clamp(Stamina, 0, MaxStamina + BonusMaxStamina); // Ensure stamina is in bounds on reload in case max stamina changed
             SprintFatigue = attributes["sprintfatigue"].AsFloat(ModSystem.Config.DefaultSprintFatigue);
             SwimFatigue = attributes["swimfatigue"].AsFloat(ModSystem.Config.DefaultSwimFatigue);
             BaseFatigueRate = attributes["basefatiguerate"].AsFloat(ModSystem.Config.DefaultBaseFatigueRate);
@@ -340,6 +346,36 @@ namespace Jaunt.Behaviors
             FatigueEntity(amount, fs);
 
             return true;
+        }
+
+        public void AddMaxStamina(float amount, bool refill = true)
+        {
+            if (entity.World.Side != EnumAppSide.Server) return;
+            if (amount <= 0) return;
+
+            BonusMaxStamina += amount;
+
+            if (refill)
+            {
+                Stamina = Math.Min(Stamina + amount, AdjustedMaxStamina);
+            }
+
+            MarkDirty();
+        }        
+
+        public void SetMaxStamina(float amount, bool refill = true)
+        {
+            if (entity.World.Side != EnumAppSide.Server) return;
+            if (amount < 0) return;
+            float oldbonus = BonusMaxStamina;
+            BonusMaxStamina = amount;
+
+            if (refill)
+            {
+                Stamina = Math.Min(Stamina + amount - oldbonus, AdjustedMaxStamina);
+            }
+
+            MarkDirty();
         }
 
         public override void GetInfoText(StringBuilder infotext)

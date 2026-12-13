@@ -106,7 +106,7 @@ public class EntityFlyingAgent : EntityJauntAgent
 
 		Pos.Motion.Y = Math.Max(Pos.Motion.Y, 0.15);
 
-        Api.Logger.Notification("[Jaunt] Emergency flight initiated.");
+    //    Api.Logger.Notification("[Jaunt] Emergency flight initiated.");
 	}
 
 	public Entity CurrentTarget { get; private set; }

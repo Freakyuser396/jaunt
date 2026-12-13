@@ -151,19 +151,12 @@ namespace Jaunt.AiTasks
 				entity.Controls.WalkVector.Y = 2 * currentMoveSpeed;
 				entity.Controls.FlyVector.Y = 2 * currentMoveSpeed;
 			}
-            int maxboost = 10;
-            bool feetwet = entity.FeetInLiquid;
-            if (feetwet)
-            {          
-                if (getoutofwaterboost < maxboost)
-                    {
-                        getoutofwaterboost++;  
-                    }
-                entity.Pos.Motion.Y += getoutofwaterboost/1000;
-                entity.Api.Logger.Notification( $"[Jaunt Water FlyBase] " + entity.EntityId + $"Y={entity.Pos.Y:0.00}, " + $"Target={desiredYPos:0.00}, ");
-       
+
+            if (entity.FeetInLiquid)
+            {
+				entity.Controls.FlyVector.Add(0, 1, 0);
+				entity.Pos.Motion.Y =+ 0.1;
             }
-            else getoutofwaterboost = 1;
 
 			return true;
 		}
@@ -315,6 +308,7 @@ namespace Jaunt.AiTasks
                 }
 			}
         }
+
         protected virtual void OnCollision()
         {
         }
